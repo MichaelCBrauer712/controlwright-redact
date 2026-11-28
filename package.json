@@ -1,6 +1,6 @@
 {
   "name": "controlwright-redact",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Local first PII masking for text and spreadsheets, built for RIA workflows.",
   "license": "UNLICENSED",
@@ -18,17 +18,25 @@
     "serve": "tsx src/server/cli.ts serve",
     "license": "tsx scripts/license-tool.ts",
     "e2e:license": "python3 tests/e2e/test_license.py",
-    "e2e:hosted": "python3 tests/e2e/test_hosted.py"
+    "e2e:hosted": "python3 tests/e2e/test_hosted.py",
+    "build:ext": "tsx scripts/build-extension.ts",
+    "e2e:ext": "python3 tests/e2e/test_extension.py"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
-    "pdfjs-dist": "^6.5.438",
-    "jszip": "^3.10.2"
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.9",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-schema-basic": "^1.2.5",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

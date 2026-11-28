@@ -1,0 +1,29 @@
+:root{color-scheme:light dark;--ink:#14213d;--accent:#fca311;--line:#cfd4dc;--bg:#fff;--fg:#1a1a1a;--soft:#f3f4f6}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1f2a;--fg:#e8e8e8;--line:#3a4152;--soft:#262b38}}
+*{box-sizing:border-box}
+body{width:380px;margin:0;padding:12px 14px 16px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:baseline;justify-content:space-between}
+h1{font-size:16px;margin:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px;color:var(--ink)}
+@media (prefers-color-scheme:dark){h2{color:var(--accent)}}
+section{border-top:1px solid var(--line);margin-top:10px}
+.muted{color:#6b7280;font-size:12px}
+.lead{margin:6px 0 0}
+p{margin:4px 0}
+ul.plain{margin:4px 0 6px;padding:0;list-style:none}
+ul.plain li{margin:3px 0}
+kbd{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:12px ui-monospace,Menlo,monospace}
+.status{list-style:none;margin:0;padding:0}
+.status li{display:flex;gap:8px;align-items:flex-start;margin:3px 0}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px;background:#9ca3af}
+.dot.ok{background:#16a34a}.dot.warn{background:#d97706}.dot.bad{background:#dc2626}
+textarea,input[type=text],input[type=password]{width:100%;font:12.5px ui-monospace,Menlo,monospace;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.field{display:block;margin-top:6px;font-size:12px}
+.field input{display:block;margin-top:2px}
+.check{display:flex;gap:6px;align-items:flex-start;margin:4px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+button{cursor:pointer;border:0;border-radius:6px;padding:6px 11px;background:var(--ink);color:#fff;font-weight:600}
+button.sec{background:var(--soft);color:var(--fg);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bad{color:#dc2626}.good{color:#15803d}

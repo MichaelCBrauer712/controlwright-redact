@@ -1,0 +1,258 @@
+"""Loads the built extension into a real Chrome and drives it on mock pages that live at the real site addresses."""
+import asyncio, os, subprocess, sys, tempfile, shutil
+from playwright.async_api import async_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+CHROME = os.environ.get("CHROME_PATH", "/usr/bin/google-chrome")
+EXT = os.path.join(ROOT, "dist", "extension-test")
+
+def run(cmd, env=None):
+    e = dict(os.environ); e.update(env or {})
+    r = subprocess.run(cmd, cwd=ROOT, env=e, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout, r.stderr); sys.exit(1)
+
+run(["npx", "tsx", "scripts/build-extension.ts"], {"CW_EXT_TEST": "1"})
+PM = os.path.join(tempfile.mkdtemp(), "pm.js")
+run(["npx", "esbuild", "tests/e2e/ext/pm-page.ts", "--bundle", "--minify", "--format=iife", f"--outfile={PM}", "--log-level=error"])
+PM_JS = open(PM).read()
+
+PAGES = {
+    # ProseMirror, strict page policy: no inline styles allowed at all
+    "https://claude.ai/chat": ("""<!doctype html><title>Claude mock</title><body>
+<div id="chat"><div class="font-claude-response" id="reply">Hello</div></div>
+<div id="editor-host" data-id=""></div><script>%s</script></body>""" % PM_JS,
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'self'; connect-src 'none'"),
+    "https://chatgpt.com/": ("""<!doctype html><title>ChatGPT mock</title><body>
+<div data-message-author-role="assistant" id="reply">Hello</div>
+<div id="editor-host" data-id="prompt-textarea"></div><script>%s</script></body>""" % PM_JS, None),
+    # plain contenteditable, like a Quill box
+    "https://gemini.google.com/app": ("""<!doctype html><title>Gemini mock</title><body>
+<model-response><message-content id="reply">Hello</message-content></model-response>
+<rich-textarea><div class="ql-editor" contenteditable="true" id="box"></div></rich-textarea></body>""", None),
+    # a textarea that keeps its own copy of the value, like a React controlled input
+    "https://www.perplexity.ai/": ("""<!doctype html><title>Perplexity mock</title><body>
+<div class="prose" id="reply">Hello</div>
+<textarea id="box" placeholder="Ask anything" rows="3" cols="60"></textarea>
+<script>window.__state='';document.getElementById('box').addEventListener('input',e=>{window.__state=e.target.value})</script></body>""", None),
+}
+
+results = []
+def check(name, cond, extra=""):
+    results.append((name, bool(cond)))
+    print(("PASS " if cond else "FAIL ") + name + ("" if cond else f"   [{extra}]"))
+
+PROMPT1 = "Robert J. Hendricks (SSN 412-67-9034) asked about the IRA rollover."
+PROMPT2 = "Call Bob at 239-555-0148 about the trust."
+
+async def masked(pg, timeout=120000):
+    try:
+        await pg.wait_for_selector("[data-controlwright-redact] >> .card h4:has-text('Masked')", timeout=timeout)
+    except Exception:
+        txt = await pg.evaluate("(document.querySelector('[data-controlwright-redact]').shadowRoot.querySelector('.card')||{}).innerText || '(no panel)'")
+        raise RuntimeError("the panel never said Masked; it says: " + txt)
+
+async def poll(fn, tries=150, delay=200):
+    for _ in range(tries):
+        v = await fn()
+        if v: return v
+        await asyncio.sleep(delay / 1000)
+    return None
+
+async def main():
+    udd = tempfile.mkdtemp()
+    requests = []
+    async with async_playwright() as p:
+        ctx = await p.chromium.launch_persistent_context(
+            udd, executable_path=CHROME, headless=False,
+            args=["--headless=new", "--no-sandbox", f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
+        ctx.on("request", lambda r: requests.append(r.url))
+
+        async def handler(route):
+            url = route.request.url.split("#")[0]
+            hit = PAGES.get(url) or PAGES.get(url.rstrip("/")) or PAGES.get(url + "/")
+            if hit:
+                headers = {"content-type": "text/html"}
+                if hit[1]: headers["content-security-policy"] = hit[1]
+                await route.fulfill(status=200, headers=headers, body=hit[0])
+            else:
+                await route.abort()
+        await ctx.route("https://**/*", handler)
+
+        sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker")
+        ext_id = sw.url.split("/")[2]
+        check("extension loaded with its service worker", ext_id and sw.url.endswith("sw.js"), sw.url)
+
+        # ---- popup: status, then save an encrypted client list
+        pop = await ctx.new_page()
+        await pop.goto(f"chrome-extension://{ext_id}/popup.html")
+        async def status_text():
+            t = await pop.inner_text("#status")
+            return t if "Name model" in t else None
+        st = await poll(status_text)
+        check("popup shows the name model running", st and "Name model running" in st, st)
+        await pop.fill("#roster", "Robert J. Hendricks | Bob\nHendricks Family Trust")
+        await pop.fill("#pass", "a-long-passphrase")
+        await pop.click("#saveRoster")
+        msg = await poll(lambda: _msg(pop, "Saved encrypted and loaded"))
+        check("client list saved encrypted and loaded", msg, await pop.inner_text("#rosterMsg"))
+        blob = await pop.evaluate("chrome.storage.local.get('rosterBlob').then(r => r.rosterBlob || '')")
+        check("the saved list is encrypted, not readable", blob and "Hendricks" not in blob and "controlwright-redact-sealed" in blob)
+        st2 = await pop.inner_text("#status")
+        check("status counts the loaded client list", "Client list loaded (" in st2, st2)
+
+        # ---- Claude mock: ProseMirror under a strict page policy
+        page = await ctx.new_page()
+        console = []
+        page.on("console", lambda m: console.append(m.text))
+        await page.goto("https://claude.ai/chat")
+        await page.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        check("the Redact bar appears on the Claude page", await page.locator("[data-controlwright-redact] >> .bar").count() == 1)
+        bg = await page.evaluate("getComputedStyle(document.querySelector('[data-controlwright-redact]').shadowRoot.querySelector('.bar')).backgroundColor")
+        check("the bar is styled even though the page forbids inline styles", bg == "rgb(20, 33, 61)", bg)
+
+        await page.click(".ProseMirror")
+        await page.keyboard.type(PROMPT1)
+        await page.keyboard.press("Enter")
+        await page.keyboard.type("Second paragraph with Bob again.")
+        paras = await page.evaluate("window.__paras()")
+        check("the editor holds what was typed", len(paras) == 2 and "Hendricks" in paras[0], str(paras))
+
+        await page.get_by_role("button", name="Mask", exact=True).click()
+        await masked(page)
+        paras = await page.evaluate("window.__paras()")
+        joined = "\n".join(paras)
+        check("the editor's own document now holds masked text", "[NAME_" in joined and "[SSN_1]" in joined, joined)
+        check("no original value is left in the editor", not any(w in joined for w in ["Hendricks", "412-67-9034", "Robert", "Bob"]), joined)
+        check("two paragraphs stay two paragraphs", len(paras) == 2, str(paras))
+        card = await page.inner_text("[data-controlwright-redact] >> .card")
+        check("the panel says what was masked", "SSN" in card and "name" in card, card)
+        name_tok = __import__("re").search(r"\[NAME_\d+\]", paras[0]).group(0)
+
+        # undo
+        await page.get_by_role("button", name="Undo").click()
+        await poll(lambda: _has(page, "Hendricks"))
+        paras = await page.evaluate("window.__paras()")
+        check("undo puts the original text back", "Hendricks" in paras[0] and "412-67-9034" in paras[0], str(paras))
+
+        # mask again with the hotkey path (the same message the keyboard shortcut sends)
+        async def command(cmd, url):
+            await sw.evaluate("async (c) => { const tabs = await chrome.tabs.query({}); for (const t of tabs) { try { await chrome.tabs.sendMessage(t.id, {cw: 'command', command: c}); } catch (e) {} } }", cmd)
+        await command("mask-prompt", "https://claude.ai/*")
+        await masked(page)
+        paras = await page.evaluate("window.__paras()")
+        check("the shortcut masks the prompt box too", "[SSN_1]" in "\n".join(paras), str(paras))
+        check("the same person keeps the same token", name_tok in "\n".join(paras), f"{name_tok} / {paras}")
+
+        # ---- restore: a reply that uses the tokens
+        reply = f"Thanks. For {name_tok} we should review [SSN_1] before the rollover."
+        await page.evaluate("t => { document.getElementById('reply').textContent = t }", reply)
+        await page.evaluate("() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('reply')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }")
+        await page.get_by_role("button", name="Restore", exact=True).click()
+        await page.wait_for_selector("[data-controlwright-redact] >> .card pre", timeout=20000)
+        shown = await page.inner_text("[data-controlwright-redact] >> .card pre")
+        check("restore shows the real values in a panel", "Robert J. Hendricks" in shown and "412-67-9034" in shown, shown)
+        page_reply = await page.inner_text("#reply")
+        check("the page's own reply is left untouched", name_tok in page_reply and "412-67-9034" not in page_reply, page_reply)
+
+        # restore with no selection reads the last reply
+        await page.evaluate("() => getSelection().removeAllRanges()")
+        await page.get_by_role("button", name="Close").click()
+        await page.get_by_role("button", name="Restore", exact=True).click()
+        await page.wait_for_selector("[data-controlwright-redact] >> .card pre", timeout=20000)
+        shown2 = await page.inner_text("[data-controlwright-redact] >> .card pre")
+        check("restore with nothing selected finds the last reply", "412-67-9034" in shown2, shown2)
+
+        # ---- a second prompt in the same session: new value gets the next token, old values keep theirs
+        await page.get_by_role("button", name="Close").click()
+        await page.evaluate("() => { const v = window.__pm; v.dispatch(v.state.tr.delete(0, v.state.doc.content.size)); }")
+        await page.click(".ProseMirror")
+        await page.keyboard.type(PROMPT2)
+        await page.get_by_role("button", name="Mask", exact=True).click()
+        await masked(page)
+        p2 = "\n".join(await page.evaluate("window.__paras()"))
+        first_tok = name_tok[:-1] + "_FIRST]"
+        check("a second prompt masks the phone number and the nickname", "[PHONE_1]" in p2 and first_tok in p2 and "239-555" not in p2 and "Bob" not in p2, p2)
+
+        # ---- the engine page can be closed by the browser; the tokens survive
+        await sw.evaluate("chrome.offscreen.closeDocument()")
+        await asyncio.sleep(0.5)
+        await page.get_by_role("button", name="Close").click()
+        await page.evaluate("() => { const v = window.__pm; v.dispatch(v.state.tr.delete(0, v.state.doc.content.size)); }")
+        await page.click(".ProseMirror")
+        await page.keyboard.type("Robert J. Hendricks called 239-555-0148 again.")
+        await page.get_by_role("button", name="Mask", exact=True).click()
+        await masked(page)
+        p3 = "\n".join(await page.evaluate("window.__paras()"))
+        check("tokens are the same after the engine page was restarted", name_tok in p3 and "[PHONE_1]" in p3, p3)
+
+        # ---- ChatGPT mock: the box is found by its id
+        gpt = await ctx.new_page()
+        await gpt.goto("https://chatgpt.com/")
+        await gpt.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        await gpt.click("#prompt-textarea")
+        await gpt.keyboard.type("Please summarize for Robert J. Hendricks, SSN 412-67-9034.")
+        await gpt.get_by_role("button", name="Mask", exact=True).click()
+        await masked(gpt)
+        g = "\n".join(await gpt.evaluate("window.__paras()"))
+        check("ChatGPT style editor: masked, same tokens as before", name_tok in g and "[SSN_1]" in g and "412-67" not in g, g)
+        await gpt.evaluate("t => { document.querySelector('[data-message-author-role=assistant]').textContent = t }", f"Ok, {name_tok} noted.")
+        await gpt.get_by_role("button", name="Restore", exact=True).click()
+        await gpt.wait_for_selector("[data-controlwright-redact] >> .card pre", timeout=20000)
+        check("ChatGPT style reply is found without a selection", "Robert J. Hendricks" in await gpt.inner_text("[data-controlwright-redact] >> .card pre"))
+
+        # ---- Gemini mock: plain contenteditable
+        gem = await ctx.new_page()
+        await gem.goto("https://gemini.google.com/app")
+        await gem.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        await gem.click(".ql-editor")
+        await gem.keyboard.type("Email robert@hendricksfamily.com about the trust.")
+        await gem.get_by_role("button", name="Mask", exact=True).click()
+        await masked(gem)
+        gt = await gem.inner_text(".ql-editor")
+        check("Gemini style box: email masked", "[EMAIL_" in gt and "hendricksfamily" not in gt, gt)
+
+        # ---- Perplexity mock: textarea that tracks its value from input events
+        pplx = await ctx.new_page()
+        await pplx.goto("https://www.perplexity.ai/")
+        await pplx.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        await pplx.click("#box")
+        await pplx.keyboard.type("What did Robert J. Hendricks pay? SSN 412-67-9034")
+        await pplx.get_by_role("button", name="Mask", exact=True).click()
+        await masked(pplx)
+        state = await pplx.evaluate("window.__state")
+        check("textarea: the page's own state sees the masked text", "[SSN_1]" in state and "412-67" not in state, state)
+
+        # ---- locking the client list
+        await pop.bring_to_front()
+        await pop.click("#lock")
+        locked = await poll(lambda: _msg(pop, "locked"))
+        check("locking the client list is shown", locked, await pop.inner_text("#rosterMsg"))
+        st3 = await pop.inner_text("#status")
+        check("status says the client list is locked", "locked" in st3.lower(), st3)
+        await pop.fill("#pass", "wrong-passphrase")
+        await pop.click("#unlock")
+        bad = await poll(lambda: _msg(pop, "Wrong passphrase"))
+        check("a wrong passphrase is refused", bad, await pop.inner_text("#rosterMsg"))
+        await pop.fill("#pass", "a-long-passphrase")
+        await pop.click("#saveRoster")  # no text visible while locked, so nothing saves
+        await pop.fill("#pass", "")
+
+        # ---- no outside traffic from any page or from the extension
+        outside = [u for u in requests if not u.startswith(("chrome-extension://", "data:", "blob:")) and not any(u.startswith(h) for h in ("https://claude.ai/", "https://chatgpt.com/", "https://gemini.google.com/", "https://www.perplexity.ai/"))]
+        check("nothing was requested outside the mock pages and the extension", not outside, str(outside))
+        csp_errs = [c for c in console if "Content Security Policy" in c or "Refused to" in c]
+        check("the strict page policy caused no refusals from the extension", not csp_errs, str(csp_errs))
+        await ctx.close()
+
+async def _has(pg, needle):
+    return needle in "\n".join(await pg.evaluate("window.__paras()"))
+
+async def _msg(pop, needle):
+    t = await pop.inner_text("#rosterMsg")
+    return needle.lower() in t.lower()
+
+asyncio.run(main())
+passed = sum(1 for _, ok in results if ok)
+print(f"\n{passed}/{len(results)} checks passed")
+sys.exit(0 if passed == len(results) else 1)

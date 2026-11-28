@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: light version with a built in name model, 0.2.0. A fuller version (local companion service for a larger model, hosted app with accounts and licensing) is planned. See `docs/ARCHITECTURE.md`.
+Status: 0.7.0. The page, the command line and local server, Word and PDF files, signed license keys and a Chrome extension are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
@@ -13,8 +13,8 @@ Status: light version with a built in name model, 0.2.0. A fuller version (local
 3. **Name finding for people who are not on the list.** A 1.4 MB name model reads the text in any casing, so "spoke with marcus delgado" is found with no title, greeting or capital letter to go on. Rules add titles, greetings, signatures, introductions ("spoke with"), roles ("his CPA, ..."), trusts and a first name dictionary. The model runs inside the page in plain TypeScript and can be switched off in Settings.
 4. **Spreadsheets.** CSV and XLSX files get a column plan: mask, keep, or scan for each column. Securities data such as symbols, quantities and market values is left alone. XLSX sheet names, cell notes, headers, footers and document properties are scrubbed as well.
 5. **Word and PDF files.** A Word (.docx) file comes back as a Word file with the same formatting. The body, headers, footers, footnotes, comments, tracked changes, field codes, link addresses, author names and document properties are all masked, and the thumbnail is removed. A name that Word split across several formatting runs is still found. Pictures, charts and embedded objects cannot be read, and the tool says so. A PDF is read for its text, which is then masked like pasted text. The result is masked text, not a redacted copy of the PDF. Scanned pages have no text to read, so they are reported and skipped. Reading scans (OCR) is not built yet.
-5. **Review screen.** Every mask is highlighted. Click one to leave it visible. Select any text to hide it. A final check lists words that are still visible and might be names.
-6. **Reversible tokens.** `[NAME_1]`, `[SSN_1]` and so on. Paste the AI's answer back in and the real values return, even if the AI changed the brackets. The token key can be saved as an encrypted file (PBKDF2 SHA-256 with 250,000 iterations, AES-GCM).
+6. **Review screen.** Every mask is highlighted. Click one to leave it visible. Select any text to hide it. A final check lists words that are still visible and might be names.
+7. **Reversible tokens.** `[NAME_1]`, `[SSN_1]` and so on. Paste the AI's answer back in and the real values return, even if the AI changed the brackets. The token key can be saved as an encrypted file (PBKDF2 SHA-256 with 250,000 iterations, AES-GCM).
 
 ## Use it
 
@@ -33,6 +33,28 @@ npm run bench     # synthetic benchmark, writes docs/BENCHMARK.md
 npm run e2e       # real browser test of the built file (needs python3, playwright and Chrome)
 npm run licenses  # checks production dependency licenses, writes docs/THIRD_PARTY.md
 ```
+
+## Chrome extension
+
+The extension masks the box you type in on ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, Mistral and DeepSeek, and shows the real values for a reply when you ask. It uses the same engine and name model as the page, inside the browser, with no network access.
+
+```bash
+npm run build:ext      # writes dist/extension/ and dist/controlwright-redact-extension-<version>.zip
+```
+
+Install it while it is not in the Chrome Web Store: open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and pick the `dist/extension` folder (or unzip the zip and pick that folder).
+
+How it is used:
+
+* Type your prompt as usual, then press **Alt+Shift+S** (or the Mask button on the small bar at the bottom right of the page). The box is rewritten with tokens such as `[NAME_1]`, and a panel says what was masked, lists words that look like personal data but were not masked (each with a Mask it button), and offers Undo.
+* Send the prompt. When the reply comes back, press **Alt+Shift+R** (or Restore). The panel shows the reply with the real values put back. Select part of the reply first to restore only that part. The page itself is never edited, so the AI site never sees a real value.
+* The toolbar popup holds the client list (saved encrypted with a passphrase you choose, and locked again when the browser closes), the settings, a Forget all tokens button and the license key.
+* The same person gets the same token in every prompt for the rest of the browser session. The token map is held in memory only and is gone when the browser closes.
+* On a site that is not on the list, the popup's Use on this page button adds the bar for that tab only. The shortcuts also work there.
+
+The extension requests no site access beyond the nine sites above and the tab you ask it to use. Its pages are held to a policy that allows no network connection at all. See the privacy notes in `docs/ARCHITECTURE.md`.
+
+What is not built yet: sending is not blocked when you forget to mask, and the reply is shown in a panel instead of being rewritten in place. The page selectors for each AI site were written from how those sites are built and tested against editors of the same kind (ProseMirror, a plain editable box, a textarea) on stand in pages, not on the live sites, which change without notice. Check each site in your own browser before you rely on it, and report any site where Mask finds no box.
 
 ## Command line, local server and container
 
@@ -78,7 +100,7 @@ Speed: the model costs about four milliseconds per word piece on a slow machine,
 
 * The name model is a file inside the page. It is never downloaded, and it does not need WebAssembly, so the policy below stays as strict as it was.
 * No network access. The built file carries a Content Security Policy with `default-src 'none'` and `connect-src 'none'`, and only the page's own script, pinned by hash, may run.
-* No storage. Nothing is written to localStorage, cookies or disk. Closing the tab erases the client list and the token key.
+* No storage in the page. Nothing is written to localStorage, cookies or disk. Closing the tab erases the client list and the token key. The extension is the one place something is kept: the client list, if you choose to save it, is stored encrypted (PBKDF2 and AES-GCM) and unreadable without your passphrase, and the token map lives in memory only.
 * The token key file is encrypted with a passphrase you choose. Nobody, including Controlwright, can recover a lost passphrase.
 * The build is reproducible from this repository. Production dependencies are checked for license problems and known vulnerabilities (`npm audit` reports none).
 
@@ -92,6 +114,7 @@ tools/        converter that makes the model file from the upstream package
 hosted/       account, billing and license site (code only, not deployed)
 src/license/  signed license keys and plan limits
 src/server/   command line, local server, worker thread pool (Node only)
+src/extension/ Chrome extension: service worker, engine page and worker, page script, popup
 src/web/      the single page app
 bench/        synthetic data generator and scorer
 tests/        unit tests (Vitest) and a browser test (tests/e2e)

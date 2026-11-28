@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (this release, 0.2.0).** One HTML file. Roster matching, validated patterns, context rules, a built in name model, spreadsheets, review screen, reversible tokens.
+* **Light tier (built, now 0.7.0).** One HTML file. Roster matching, validated patterns, context rules, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens. The same engine also runs as a command line and local server, and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
@@ -71,10 +71,10 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 ## Quality gates
 
-* `npm run check`: strict type check and 58 unit tests, including the model parity tests.
+* `npm run check`: strict type check and 127 unit tests, including the model parity tests.
 * `npm run realistic`: a hand written pack of 14 messy advisor documents in `bench/realistic`, marked with `[[must mask]]` and `{{must keep}}`, scored with and without the client list. Add your own documents (fake names, real structure) to the folder.
 * `npm run bench`: seeded synthetic benchmark, six modes (rules only and with the name model, each with and without a client list, standard and strict). The generator holds out third party first names so results measure rules, not memorized names. Model results are cached under `bench/out`.
-* `npm run e2e`: browser test of the shipped file.
+* `npm run e2e`: browser test of the shipped file. `npm run e2e:license` and `npm run e2e:hosted` cover license limits and the account site. `npm run e2e:ext` loads the extension into Chrome and drives it on stand in chat pages.
 * `npm run licenses` and `npm audit`: dependency checks.
 
 ## Server tier (`src/server/`)
@@ -85,9 +85,30 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 `CWR1.<payload>.<signature>`: JSON payload (id, plan, holder, seats, issued, expires) signed with Ed25519 over the exact payload text, using WebCrypto so the page, the command line and the server share one implementation. Expiry covers the whole last day, and a one day clock allowance is given on the start date. `Session.license` holds the state and `Session` enforces text size, table rows, client list size and Excel. The server refuses to start without a plan that includes it and answers over limit requests with HTTP 402. Build time constants `CW_LICENSE_PUBKEY` and `CW_ENFORCE_LICENSE` are substituted by esbuild so a release cannot be switched off from the environment. The signing tool is `scripts/license-tool.ts` and the private key is never in the repository.
 
+## Chrome extension (`src/extension/`)
+
+Manifest V3, built by `scripts/build-extension.ts` (esbuild, one bundle per entry point; the engine, the name model file and the licenses are copied in; the build zips the folder). The engine is the same `Session`, `Roster` and `NameModel` code as the page, with the heavy file formats stubbed out so the bundle stays small (about 1.9 MB unpacked, mostly the name model).
+
+Where each part runs, and why:
+
+* `sw.js`, the service worker, only routes. It cannot start a Worker and sleeps when idle, so it holds nothing. It creates the engine page when needed, reads browser storage for it, forwards requests to it, keeps the token map after each reply, and turns the two keyboard shortcuts into messages to the active tab. If the tab has no page script (a site outside the list) it injects one, which the shortcut itself authorizes through `activeTab`.
+* `offscreen.html` and `offscreen.js` are an offscreen document (reason WORKERS) that starts `engine-worker.js`. An offscreen page can use `chrome.runtime` and nothing else, so it reads no storage. The service worker sends it a boot packet (settings, the decrypted client list, the saved token map, the license key) when it starts or when the popup asks for a reload, and the engine page answers `needBoot` if it is asked something before it has one. The browser may close the page at any time, so the token map is written back to `chrome.storage.session` after every scrub and is loaded again on the next start. A test closes the page in the middle of a session and checks that tokens stay the same.
+* `engine-worker.js` is the engine. It handles one request at a time. A re-run for a leftover word uses `session.checkpoint()` and `rollback()` so the token numbers do not drift, and manually added terms last for the session.
+* `content.js` is injected on the nine chat sites. It draws a small bar in a closed Shadow DOM with a constructable style sheet, because those pages forbid inline styles and a style tag would be refused. It finds the prompt box (the focused editable, else the lowest visible one among known selectors), reads it, asks the engine, and writes the result back. A textarea is written through the native value setter and `input` and `change` events, so React style inputs notice. A rich editor is written by selecting all and sending a paste event, then verified by reading the text back with whitespace ignored. If that fails the text is put on the clipboard and the panel says so. Nothing is ever reported as masked when the box still shows the original.
+* `popup.html` and `popup.js` hold the client list and settings. The list is encrypted with PBKDF2 (SHA-256, 250,000 iterations) and AES-GCM (`seal.ts`) before it is stored in `chrome.storage.local`. The passphrase is kept only in `chrome.storage.session`, which is memory only and is cleared when the browser closes, so the list is locked again at the next start.
+
+Privacy properties, each checked by `tests/e2e/test_extension.py` or by reading the manifest:
+
+* The extension pages carry `default-src 'none'; connect-src 'self'`, so they can reach nothing but the extension's own files. The test records every request the browser makes during a full session and fails on any address outside the stand in pages and the extension.
+* Content scripts make no requests. The AI site's own scripts cannot read the extension's world.
+* Tokens, not real values, are what the page's editor and the AI site receive. Restore shows real values only in the extension's panel.
+* The only permissions are `storage`, `offscreen`, `activeTab`, `scripting` and `clipboardWrite`, and site access is limited to the nine listed sites.
+
+Tests: `tests/extension-seal.test.ts` and `tests/extension-dom.test.ts` (Vitest, jsdom for the page helpers) and `tests/e2e/test_extension.py`, which loads the test build into Chrome for Testing, serves stand in pages at the real claude.ai, chatgpt.com, gemini.google.com and perplexity.ai addresses (a real ProseMirror editor, a plain editable box, a textarea that keeps its own state, one page with a policy that forbids inline styles), and checks masking, undo, shortcuts, stable tokens across prompts and sites, restore with and without a selection, engine restart, locking and a wrong passphrase. The test build (`CW_EXT_TEST=1`) differs only in having an open Shadow DOM so the test can see inside it.
+
 ## Plan for the full tier
 
-Done: speed (worker pool), local service and command line, single tenant container files, license keys, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.
+Done: speed (worker pool), local service and command line, single tenant container files, license keys, Chrome extension, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.
 
 1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
 2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.
@@ -99,6 +120,7 @@ Done: speed (worker pool), local service and command line, single tenant contain
 
 * The name model finds full names only. A client first name or surname that stands alone in lowercase text, with no client list loaded, is missed. Very unusual names and names with a middle initial that the model has not seen can also be missed, which is what the review screen is for.
 * Word pictures, charts and embedded objects, and scanned PDF pages, are not read. The tool reports them.
+* The extension has not been run on the live AI sites. Its page selectors follow how those sites are built and are tested on stand in pages with the same kinds of editor, and the sites change without notice, so each one needs a check in a real browser. A paste into a ProseMirror box turns blank lines into paragraph breaks. The extension does not stop a prompt from being sent unmasked, and it does not rewrite a reply on the page. A long prompt takes about three seconds per page of text because the name model runs on one thread.
 * A PDF comes back as masked text, not as a PDF. Table layout in a PDF turns into lines of text, so column headers can end up far from their values.
 * Long documents are slow with the model on (about four milliseconds per word piece on a slow machine).
 * A surname shared with a firm name is ambiguous. Use the never hide list.

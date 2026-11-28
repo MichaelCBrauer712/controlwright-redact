@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Controlwright Redact",
+  "version": "__VERSION__",
+  "description": "Masks client names, account numbers and other personal data in your AI prompts before you send them, and restores them in the reply. Runs entirely in your browser.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": {
+    "default_title": "Controlwright Redact",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "background": { "service_worker": "sw.js" },
+  "permissions": ["storage", "offscreen", "activeTab", "scripting", "clipboardWrite"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://www.perplexity.ai/*",
+        "https://copilot.microsoft.com/*",
+        "https://grok.com/*",
+        "https://chat.mistral.ai/*",
+        "https://chat.deepseek.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "mask-prompt": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Mask the prompt box" },
+    "restore-reply": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Restore real values in the selected text or the last reply" }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

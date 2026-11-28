@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controlwright Redact</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>Controlwright Redact</h1>
+  <span id="version" class="muted"></span>
+</header>
+<p class="muted lead">Masks client names, account numbers and other personal data in your prompt before you send it, and puts the real values back in the reply. Everything runs inside this browser.</p>
+
+<section>
+  <h2>Status</h2>
+  <ul id="status" class="status"></ul>
+</section>
+
+<section>
+  <h2>Use it</h2>
+  <p class="muted">On ChatGPT, Claude, Gemini and the other listed sites a small Redact bar appears at the bottom right. Or use the shortcuts:</p>
+  <ul class="plain">
+    <li><kbd id="keyMask">Alt+Shift+S</kbd> mask the prompt box</li>
+    <li><kbd id="keyRestore">Alt+Shift+R</kbd> restore the selected text, or the last reply</li>
+  </ul>
+  <div class="row">
+    <button id="inject" type="button">Use on this page</button>
+    <button id="shortcuts" type="button" class="sec">Change shortcuts</button>
+  </div>
+  <p id="injectMsg" class="muted" role="status"></p>
+</section>
+
+<section>
+  <h2>Client list</h2>
+  <p class="muted">One client per line, as in the web version. It is saved encrypted with your passphrase and unlocked once per browser session.</p>
+  <textarea id="roster" rows="6" spellcheck="false" placeholder="Robert J. Hendricks | Bob&#10;Hendricks Family Trust&#10;ACCOUNT: 8841-2290"></textarea>
+  <label class="field">Passphrase<input id="pass" type="password" autocomplete="off" placeholder="at least 8 characters"></label>
+  <div class="row">
+    <button id="saveRoster" type="button">Save encrypted</button>
+    <button id="unlock" type="button" class="sec">Unlock</button>
+    <button id="lock" type="button" class="sec">Lock</button>
+    <button id="removeRoster" type="button" class="sec">Remove</button>
+  </div>
+  <p id="rosterMsg" class="muted" role="status"></p>
+</section>
+
+<section>
+  <h2>Masking</h2>
+  <label class="check"><input type="checkbox" id="strict"> Strict mode (mask more, accept more false masks)</label>
+  <label class="check"><input type="checkbox" id="maskAllDates"> Mask every date, not only birth dates</label>
+  <label class="check"><input type="checkbox" id="firstNamesAlone"> Mask client first names on their own</label>
+  <label class="check"><input type="checkbox" id="showButtons"> Show the Redact bar on chat sites</label>
+</section>
+
+<section>
+  <h2>This browser session</h2>
+  <p class="muted">The tokens in your prompts ([NAME_1] and so on) are remembered in memory only, so replies can be restored. They are gone when the browser closes.</p>
+  <div class="row"><button id="clear" type="button" class="sec">Forget all tokens</button></div>
+  <p id="clearMsg" class="muted" role="status"></p>
+</section>
+
+<section>
+  <h2>License</h2>
+  <p id="licenseInfo" class="muted"></p>
+  <label class="field">License key<input id="licenseKey" type="text" autocomplete="off" spellcheck="false" placeholder="CWR1.…"></label>
+  <div class="row"><button id="applyLicense" type="button">Apply</button></div>
+  <p id="licenseMsg" class="muted" role="status"></p>
+</section>
+<script src="popup.js"></script>
+</body>
+</html>

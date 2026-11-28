@@ -9,7 +9,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "types": ["node"],
+    "types": ["node", "chrome"],
     "noEmit": true
   },
   "include": ["src", "bench", "tests", "scripts"]

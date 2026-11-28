@@ -12,7 +12,7 @@ const result = await build({
   format: 'iife',
   platform: 'browser',
   target: 'es2022',
-  define: { __VERSION__: JSON.stringify(pkg.version), 'process.env.NODE_ENV': '"production"', global: 'globalThis' },
+  define: { __VERSION__: JSON.stringify(pkg.version), __LICENSE_PUBKEY__: JSON.stringify(process.env.CW_LICENSE_PUBKEY ?? ''), __ENFORCE_LICENSE__: process.env.CW_ENFORCE_LICENSE === '1' ? 'true' : 'false', 'process.env.NODE_ENV': '"production"', global: 'globalThis' },
   legalComments: 'none',
   logLevel: 'warning',
   mainFields: ['browser', 'module', 'main'],

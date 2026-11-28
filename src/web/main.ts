@@ -1,6 +1,7 @@
 import { Session, Vault, parseCsv, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan } from '../core/index.js';
 import { NameModel } from '../model/index.js';
 import modelBytes from '../../models/name-model/name-model.cwnm';
+import { ENFORCED, stateFor } from '../license/config.js';
 
 declare const __VERSION__: string;
 
@@ -26,6 +27,38 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 
 const session = new Session();
 $('ver').textContent = __VERSION__;
+
+/* ---------- license ---------- */
+const LICENSE_SLOT = 'controlwright-redact-license';
+function savedLicense(): string {
+  try {
+    return localStorage.getItem(LICENSE_SLOT) ?? '';
+  } catch {
+    return '';
+  }
+}
+async function applyLicense(key: string, save: boolean): Promise<void> {
+  const state = await stateFor(key);
+  session.license = state;
+  $('licenseInfo').textContent = state.message;
+  $('licenseInfo').style.color = state.status === 'licensed' ? '' : 'var(--warn)';
+  if (save) {
+    try {
+      if (state.status === 'licensed') localStorage.setItem(LICENSE_SLOT, key.trim());
+      else if (!key.trim()) localStorage.removeItem(LICENSE_SLOT);
+    } catch {
+      /* private browsing: the key just is not remembered */
+    }
+    setStatus('licenseStatus', state.status === 'licensed' ? 'Applied.' : state.message, state.status === 'licensed' ? 'ok' : 'bad');
+  }
+}
+if (ENFORCED) {
+  $('licenseBox').classList.remove('hidden');
+  const saved = savedLicense();
+  ($('licenseKey') as HTMLTextAreaElement).value = saved;
+  void applyLicense(saved, false);
+  $('licenseApply').addEventListener('click', () => void applyLicense(($('licenseKey') as HTMLTextAreaElement).value, true));
+}
 
 /* ---------- name model ---------- */
 let nameModel: NameModel | null = null;
@@ -99,7 +132,13 @@ const MAX_BYTES = 40 * 1024 * 1024;
 
 /* ---------- roster ---------- */
 function applyRoster(): void {
-  const stats = session.setRoster(($('rosterText') as HTMLTextAreaElement).value);
+  let stats: ReturnType<typeof session.setRoster>;
+  try {
+    stats = session.setRoster(($('rosterText') as HTMLTextAreaElement).value);
+  } catch (err) {
+    setStatus('rosterStatus', (err as Error).message, 'bad');
+    return;
+  }
   const bits = [`${stats.people} ${stats.people === 1 ? 'person' : 'people'}`];
   if (stats.orgs) bits.push(`${stats.orgs} ${stats.orgs === 1 ? 'trust or company' : 'trusts or companies'}`);
   if (stats.ids) bits.push(`${stats.ids} account or ID values`);
@@ -200,7 +239,13 @@ async function runText(): Promise<void> {
   const text = input.value;
   setStatus('status', 'Working…');
   session.rollback();
-  const res = await session.scrubText(text, overrides);
+  let res: Awaited<ReturnType<typeof session.scrubText>>;
+  try {
+    res = await session.scrubText(text, overrides);
+  } catch (err) {
+    setStatus('status', (err as Error).message, 'bad');
+    return;
+  }
   if (my !== runToken) return;
   $('tableResult').classList.add('hidden');
   $('textResult').classList.remove('hidden');

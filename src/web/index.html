@@ -161,6 +161,13 @@ ALLOW: Mike Torres"></textarea>
   <p class="muted small">One per line as <code>Label | regular expression</code>, for example <code>Client ID | CL-\d{6}</code>.</p>
   <textarea id="optCustom" rows="3" spellcheck="false" placeholder="Client ID | CL-\d{6}"></textarea>
   <div class="row gap"><button class="btn primary" id="settingsApply" type="button">Save settings</button><span id="settingsStatus" class="muted" role="status"></span></div>
+  <div id="licenseBox" class="hidden">
+    <h3>License</h3>
+    <p class="muted small" id="licenseInfo"></p>
+    <textarea id="licenseKey" rows="3" spellcheck="false" placeholder="Paste your license key here"></textarea>
+    <div class="row gap"><button class="btn" id="licenseApply" type="button">Apply license</button><span id="licenseStatus" class="muted" role="status"></span></div>
+    <p class="muted small">The key is checked inside this page. Nothing is sent anywhere. It is kept in this browser so you do not have to paste it again.</p>
+  </div>
 </section>
 </main>
 

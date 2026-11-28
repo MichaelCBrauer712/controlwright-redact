@@ -73,9 +73,13 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 `RedactService` holds sessions in memory with an idle timeout and a cap. `InferencePool` runs the name model on worker threads. `NameModel` takes a `runner` option so all windows of a text run at once and the results are combined in window order, which gives exactly the same answer as the single thread path (there is a test for it). `http.ts` is the REST layer: loopback by default, bearer API keys compared in constant time, request size limit, no request bodies in logs, `cache-control: no-store`. `cli.ts` is the command line. `scripts/build-cli.ts` bundles it to `dist/cli/` with the worker, the model file and the web page beside it.
 
+## Licensing (`src/license/`)
+
+`CWR1.<payload>.<signature>`: JSON payload (id, plan, holder, seats, issued, expires) signed with Ed25519 over the exact payload text, using WebCrypto so the page, the command line and the server share one implementation. Expiry covers the whole last day, and a one day clock allowance is given on the start date. `Session.license` holds the state and `Session` enforces text size, table rows, client list size and Excel. The server refuses to start without a plan that includes it and answers over limit requests with HTTP 402. Build time constants `CW_LICENSE_PUBKEY` and `CW_ENFORCE_LICENSE` are substituted by esbuild so a release cannot be switched off from the environment. The signing tool is `scripts/license-tool.ts` and the private key is never in the repository.
+
 ## Plan for the full tier
 
-Done: speed (worker pool), local service and command line, single tenant container files. Still open: license keys, hosted app, real sample evaluation.
+Done: speed (worker pool), local service and command line, single tenant container files, license keys. Still open: hosted app (accounts, billing, license issuing), building the container image on a host with Docker, real sample evaluation.
 
 1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
 2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.

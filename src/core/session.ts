@@ -5,6 +5,7 @@ import { residualCheck, type Leftover } from './residual.js';
 import { Roster } from './roster.js';
 import type { CustomPattern, DetectOptions, Detector, EntityType, MaskResult } from './types.js';
 import { Vault, type VaultJson } from './vault.js';
+import { describeLimit, LimitError, UNLIMITED, openState, type LicenseState } from '../license/license.js';
 import { maskXlsx, planXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
 
 export interface SessionSettings {
@@ -27,7 +28,14 @@ export class Session {
   manualTerms: Array<{ text: string; type: EntityType }> = [];
   settings: SessionSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, guessNames: true, allowlist: [], customPatterns: [] };
 
+  /** What the current license allows. Open until an app or server sets it. */
+  license: LicenseState = openState();
+
   private snapshot: VaultJson | null = null;
+
+  private deny(limit: keyof typeof UNLIMITED): never {
+    throw new LimitError(describeLimit(limit, this.license), limit);
+  }
 
   /** Remember the vault as it is now, so a document can be re-scrubbed with different choices without wasting token numbers. */
   checkpoint(): void {
@@ -39,6 +47,7 @@ export class Session {
   }
 
   setRoster(text: string): ReturnType<Roster['stats']> {
+    if (Number.isFinite(this.license.limits.maxRoster) && text.split(/\r?\n/).filter((l) => l.trim()).length > this.license.limits.maxRoster) this.deny('maxRoster');
     this.roster = Roster.parse(text);
     return this.roster.stats();
   }
@@ -60,17 +69,20 @@ export class Session {
   }
 
   async scrubText(text: string, overrides: Overrides = {}): Promise<MaskResult & { leftovers: Leftover[] }> {
+    if (text.length > this.license.limits.maxChars) this.deny('maxChars');
     const res = await maskText(text, this.vault, this.options(), overrides);
     return { ...res, leftovers: residualCheck(res.text, this.allAllow()) };
   }
 
   async planCsv(text: string): Promise<{ plan: TablePlan; rows: string[][] }> {
     const table = parseCsv(text);
+    if (table.rows.length > this.license.limits.maxRows) this.deny('maxRows');
     return { plan: await planTable(table.rows, this.options()), rows: table.rows };
   }
 
   async scrubCsv(text: string, plan?: TablePlan): Promise<{ text: string; plan: TablePlan; report: TableReport; leftovers: Leftover[] }> {
     const table = parseCsv(text);
+    if (table.rows.length > this.license.limits.maxRows) this.deny('maxRows');
     const usePlan = plan ?? (await planTable(table.rows, this.options()));
     const { rows, report } = await maskTable(table.rows, usePlan, this.vault, this.options());
     const out = stringifyCsv(rows, { delimiter: table.delimiter, newline: table.newline, bom: table.bom, trailingNewline: table.trailingNewline });
@@ -78,10 +90,12 @@ export class Session {
   }
 
   async planXlsx(data: ArrayBuffer | Uint8Array): Promise<SheetPlan[]> {
+    if (!this.license.limits.xlsx) this.deny('xlsx');
     return planXlsx(data, this.options());
   }
 
   async scrubXlsx(data: ArrayBuffer | Uint8Array, plans?: SheetPlan[]): Promise<{ buffer: Uint8Array<ArrayBuffer>; sheets: SheetResult[] }> {
+    if (!this.license.limits.xlsx) this.deny('xlsx');
     return maskXlsx(data, this.vault, this.options(), plans);
   }
 

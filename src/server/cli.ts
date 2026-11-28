@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
+import { homedir } from 'node:os';
 import { Vault } from '../core/index.js';
+import { describeLimit, LimitError, type LicenseState } from '../license/license.js';
+import { ENFORCED, stateFor } from '../license/config.js';
 import { startHttp } from './http.js';
 import { loadModelBytes, uiPath, version, workerPath } from './files.js';
 import { RedactService } from './service.js';
@@ -15,6 +18,7 @@ Usage
   controlwright-redact restore <file> --vault <file> [options]
                                                    put the original values back in text an AI returned
   controlwright-redact serve [options]            start the local server and container API
+  controlwright-redact license [--license <file>]  show what the installed license allows
   controlwright-redact version
 
 Options for scrub
@@ -28,6 +32,9 @@ Options for scrub
 Options for restore
   --vault <file>         the key file written by scrub
   --out <file>           where to write the result (default: <name>.restored.<ext>)
+
+License: put the key in a file and pass --license <file>, set CW_LICENSE_FILE, or save it as ~/.controlwright/license.key.
+Without a license the demo limits apply (short text, small tables, no Excel, no server).
 
 Passphrase for the key file: set it in the environment variable named by --passphrase-env
 (default CW_PASSPHRASE). It is never taken from the command line, so it stays out of shell history.
@@ -66,6 +73,14 @@ function passphrase(flags: Record<string, string | true>): string {
   return v;
 }
 
+async function licenseState(flags: Record<string, string | true>): Promise<LicenseState> {
+  const file = typeof flags.license === 'string' ? flags.license : process.env.CW_LICENSE_FILE || join(homedir(), '.controlwright', 'license.key');
+  let key: string | null = null;
+  if (existsSync(file)) key = readFileSync(file, 'utf8');
+  else if (typeof flags.license === 'string') throw new Error(`Cannot find the license file ${file}.`);
+  return stateFor(key);
+}
+
 function sibling(file: string, mid: string): string {
   const ext = extname(file);
   return join(dirname(file), `${basename(file, ext)}.${mid}${ext}`);
@@ -84,6 +99,13 @@ export async function main(argv: string[]): Promise<number> {
   const { flags, pos } = parse(rest);
   const threads = typeof flags.threads === 'string' ? Math.max(0, parseInt(flags.threads, 10) || 0) : undefined;
 
+  if (cmd === 'license') {
+    const s = await licenseState(flags);
+    console.log(s.message);
+    if (ENFORCED) console.log(`Plan: ${s.plan}${s.daysLeft !== undefined ? `, ${s.daysLeft} day(s) left` : ''}. Local server: ${s.limits.server ? 'yes' : 'no'}. Excel: ${s.limits.xlsx ? 'yes' : 'no'}.`);
+    return s.status === 'licensed' ? 0 : 1;
+  }
+
   if (cmd === 'scrub') {
     const file = pos[0];
     if (!file) throw new Error('Give the file to scrub. Example: controlwright-redact scrub notes.txt --roster clients.txt');
@@ -91,7 +113,8 @@ export async function main(argv: string[]): Promise<number> {
     const pass = passphrase(flags);
     const modelBytes = flags['no-model'] ? null : loadModelBytes();
     if (!flags['no-model'] && !modelBytes) console.error('Note: the name model file was not found, so only rules and the client list are used.');
-    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads });
+    const license = await licenseState(flags);
+    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license });
     try {
       const { session } = service.newSession({ roster: typeof flags.roster === 'string' ? readFileSync(flags.roster, 'utf8') : undefined, strict: flags.strict === true });
       const ext = extname(file).toLowerCase();
@@ -141,10 +164,12 @@ export async function main(argv: string[]): Promise<number> {
     const port = typeof flags.port === 'string' ? parseInt(flags.port, 10) : 8787;
     const keyVar = typeof flags['api-key-env'] === 'string' ? flags['api-key-env'] : 'CW_API_KEY';
     const apiKeys = (process.env[keyVar] ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+    const license = await licenseState(flags);
+    if (!license.limits.server) throw new LimitError(describeLimit('server', license), 'server');
     const modelBytes = flags['no-model'] ? null : loadModelBytes();
-    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads });
+    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license });
     const server = await startHttp(service, { host, port, apiKeys, uiFile: uiPath(), version: version(), log: (l) => console.log(l) });
-    console.log(`Controlwright Redact ${version()} listening on http://${host}:${port}  (name model ${modelBytes ? `on, ${service.threads} thread(s)` : 'off'}, API key ${apiKeys.length ? 'required' : 'not set'})`);
+    console.log(`Controlwright Redact ${version()} listening on http://${host}:${port}  (name model ${modelBytes ? `on, ${service.threads} thread(s)` : 'off'}, API key ${apiKeys.length ? 'required' : 'not set'}, ${license.message})`);
     const stop = async () => {
       server.close();
       await service.shutdown();

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Session } from '../core/index.js';
 import { NameModel } from '../model/index.js';
+import { openState, type LicenseState } from '../license/license.js';
 import { InferencePool } from './pool.js';
 
 export interface ServiceConfig {
@@ -14,6 +15,8 @@ export interface ServiceConfig {
   sessionMinutes?: number;
   /** Largest number of open sessions. Default 200. */
   maxSessions?: number;
+  /** What the license allows. Open when left out. */
+  license?: LicenseState;
 }
 
 export interface SessionOptions {
@@ -42,8 +45,10 @@ export class RedactService {
   private readonly sessions = new Map<string, Slot>();
   private readonly ttl: number;
   private readonly max: number;
+  readonly license: LicenseState;
 
   constructor(cfg: ServiceConfig = {}) {
+    this.license = cfg.license ?? openState();
     this.ttl = (cfg.sessionMinutes ?? 60) * 60_000;
     this.max = cfg.maxSessions ?? 200;
     const threads = cfg.threads ?? 99;
@@ -65,6 +70,7 @@ export class RedactService {
     this.sweep();
     if (this.sessions.size >= this.max) throw new Error('Too many open sessions. Close some or try again later.');
     const session = new Session();
+    session.license = this.license;
     let roster: ReturnType<Session['setRoster']> | undefined;
     if (o.roster) roster = session.setRoster(o.roster);
     session.settings.strict = !!o.strict;

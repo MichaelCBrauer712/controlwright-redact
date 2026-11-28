@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { LimitError } from '../license/license.js';
 import type { RedactService } from './service.js';
 
 export interface HttpConfig {
@@ -65,7 +66,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
     const path = url.pathname;
     try {
       if (req.method === 'GET' && path === '/healthz') {
-        return json(res, 200, { ok: true, version: cfg.version, model: !!service.model, threads: service.threads, sessions: service.openSessions });
+        return json(res, 200, { ok: true, version: cfg.version, model: !!service.model, threads: service.threads, plan: service.license.plan, license: service.license.status, sessions: service.openSessions });
       }
       if (req.method === 'GET' && path === '/' && cfg.uiFile) {
         const html = readFileSync(cfg.uiFile);
@@ -125,6 +126,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
       }
       return json(res, 404, { error: 'Not found.' });
     } catch (e) {
+      if (e instanceof LimitError) return json(res, 402, { error: e.message, limit: e.limit });
       const status = (e as { status?: number }).status ?? 500;
       json(res, status, { error: status === 500 ? 'Something went wrong on the server.' : (e as Error).message });
       if (status === 500) cfg.log?.(`error ${(e as Error).message}`);

@@ -6,6 +6,8 @@ import * as pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 
 export interface PdfText {
   text: string;
+  /** The text of each page in order, so a page read another way can be put back in its place. */
+  pageTexts: string[];
   /** Pages read. */
   pages: number;
   /** 1 based numbers of pages that gave almost no text. Usually scans or pictures. */
@@ -90,7 +92,7 @@ export async function extractPdf(data: ArrayBuffer | Uint8Array, opts: { pageLim
       parts.push(text);
       page.cleanup();
     }
-    return { text: parts.join('\n\n'), pages: limit, emptyPages };
+    return { text: parts.join('\n\n'), pageTexts: parts, pages: limit, emptyPages };
   } finally {
     await task.destroy();
   }

@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (built, now 0.7.0).** One HTML file. Roster matching, validated patterns, context rules, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens. The same engine also runs as a command line and local server, and as a Chrome extension.
+* **Light tier (built, now 0.8.0).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
@@ -58,7 +58,7 @@ Tokens are typed and numbered per entity, with `_FIRST` and `_LAST` forms for pa
 
 `maskDocx` opens the package with JSZip and scans each part with a small tag scanner (no DOM, so it behaves the same in the page and in Node). Text nodes (`w:t`, `w:delText`, `a:t`) are grouped by paragraph, the paragraphs are joined into one text so the detector sees context and names split over runs, and each mask is written back into the original runs so the formatting stays. Field codes, `customXml`, link targets in the relationship parts, comment and revision authors and the core, app and custom properties are handled separately. The thumbnail is removed. Pictures, charts and embedded objects are listed as warnings because their contents are not read. A test unzips the output and searches every part for the originals.
 
-`extractPdf` uses pdf.js (Apache-2.0) with its worker run on the main thread, because the page's policy forbids workers. It reads the text layer only. Pages with no text are returned in `emptyPages` so scans are never skipped silently. The result is text, which then goes through the normal text path. A redacted PDF (black boxes over the original) is not built, and OCR is not built.
+`extractPdf` uses pdf.js (Apache-2.0) with its worker run on the main thread, because the page's policy forbids workers. It reads the text layer only. Pages with no text are returned in `emptyPages` so scans are never skipped silently. The result is text, which then goes through the normal text path. A redacted PDF (black boxes over the original) is not built. Scans are read by the Node tier only (see above).
 
 esbuild bundles the app, ExcelJS, JSZip and pdf.js into one script, inlined into the HTML. The build computes SHA-256 hashes of the inline script and style and writes them into the page's policy:
 
@@ -77,9 +77,37 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 * `npm run e2e`: browser test of the shipped file. `npm run e2e:license` and `npm run e2e:hosted` cover license limits and the account site. `npm run e2e:ext` loads the extension into Chrome and drives it on stand in chat pages.
 * `npm run licenses` and `npm audit`: dependency checks.
 
+## Industry profiles (`src/core/profiles.ts`)
+
+A profile is data plus a few detectors, layered onto the normal pipeline through the hooks it already has, so the core stays untouched. Each of the five profiles (`advisor`, `cpa`, `insurance`, `legal`, `healthcare`) supplies: custom patterns that need a label right before the value ("policy number:", "claim #", "MRN"), an allow list of firms, carriers, courts and systems that must stay readable, spreadsheet column rules, and name labels that introduce a person ("insured", "plaintiff", "patient"). Several profiles can run together; `resolveProfiles` merges them and drops duplicates.
+
+* New entity types: POLICY, CLAIM, CASE, MRN, MEMBER, LICENSE, PASSPORT, VIN, CLIENTID, PIN, IP, URL. `TYPE_WORDS` in `types.ts` is the one label map that the page, the extension and the command line share.
+* A VIN is accepted only with a valid check digit when it is not labeled, and its identity key is lowercased so the labeled and unlabeled spellings get one token.
+* The legal profile masks the parties in a case caption ("Smith v. Jones") but leaves published cases with a reporter citation alone.
+* The healthcare profile turns on masking of every date and also masks ZIP codes, URLs and IP addresses. It follows the shape of the HIPAA identifier list as a convenience. It is not a de identification tool and the project makes no HIPAA claim. A person must read the result.
+* `tests/profiles.test.ts` and `bench/profiles.ts` (a pack of messy documents per industry, run with `npm run profiles`) guard the rules. The pack drove fixes, so like the realistic pack it is a regression guard and not an honest accuracy figure.
+* A known conservative miss: an adviser's own firm named after a person is masked as a name.
+
+## Team rules file (`src/core/rules.ts`)
+
+One encrypted JSON file (`controlwright-redact-rules`, version 1) that carries the client list, the never hide list, chosen profiles, custom patterns, column rules and a few switches. It is sealed with PBKDF2 SHA-256 (250,000 iterations) and AES-GCM, with the header bound as additional authenticated data so the header cannot be swapped. It is always encrypted because the client list is personal data, and the passphrase has to be at least 12 characters.
+
+A rules file made by someone else is untrusted input. Every field is checked and bounded before use: sizes and counts are capped, profile names must exist, entity types must be known, and each custom pattern goes through the same regular expression safety check as one typed into the page (a heuristic screen for nested repeats that cause catastrophic backtracking, plus length limits). `tests/rules.test.ts` covers tampering, wrong passphrase, hostile patterns and oversized input, and `tests/cli-rules.test.ts` covers the command line.
+
+## Reading scans and pictures (`src/ocr/`, `src/pdf/images.ts`)
+
+Node tier only. The page has a Content Security Policy of `default-src 'none'` with no workers and no WebAssembly, and the extension is bound by the same reasoning, so a text reader cannot run there without loosening the policy that the privacy claim depends on. They report scanned pages and say to use the command line or the server.
+
+* **Reader.** Tesseract.js 7 (Apache-2.0) in LSTM only mode with the bundled English `best_int` data, run in Node worker threads through a scheduler (`TesseractOcr`, `CW_OCR_WORKERS` or at most three). `cacheMethod: 'none'` and a local `langPath` mean nothing is downloaded or cached. A job that runs longer than 180 seconds closes the scheduler and reports an error in plain words.
+* **Pictures in a PDF.** `pageImages` walks the pdf.js operator list for the pages that came back with no text and collects the stored pictures (`paintImageXObject`, inline images and stencil masks, whose pixels are named by an object id instead of carried). Some scanner formats, including the fax style file in the tests, are decoded by code that pdf.js keeps as WebAssembly files (JBIG2 and JPEG 2000 among them), so `ocrFiles()` passes their folder to the reader as `wasmUrl`. Pixel data in three layouts (1 bit, RGB, RGBA) is turned into a PNG by `src/ocr/png.ts` (an own encoder, so there is no image library to ship). A picture declared far larger than memory allows is refused.
+* **Session.** `Session.scrubPdf` reads pages with no text through the `OcrProvider` interface when the license allows it (`limits.ocr`) and merges the text back in page order with the typed pages. It returns `ocrPages`, `emptyPages` and `ocrBlocked`, so a skipped scan is never silent. `Session.scrubImage` is the same for a single picture.
+* **Packaging.** `scripts/build-cli.ts` bundles tesseract's worker script to `dist/cli/ocr/ocr-worker.cjs` with esbuild, copies the language data, the PDF decoders and the three LSTM engine builds beside it, and points every engine request at the LSTM build (tesseract.js 7 passes a flag where it tests for an engine mode, so it asks for the full builds even in LSTM only mode). The engine loaders are renamed `.cjs` so they load as scripts wherever the folder is unpacked. Each loader finds its `.wasm` by its own name in its own folder.
+* **Verification.** `tests/ocr.test.ts` covers the PNG writer, picture extraction in each scanner format, mixed documents, a hostile image size, the license block, a missing reader, and the server and command line paths. `tests/ocr-offline.test.ts` runs the real command line with every network call recorded and refused. `tools/make-ocr-fixtures.py` makes the fixtures.
+* **Limits.** English only. No handwriting. No detection of a rotated or upside down page. The output is text; the picture is not changed or redacted. Digits can be misread, which is why every result carries a warning to compare it with the picture.
+
 ## Server tier (`src/server/`)
 
-`RedactService` holds sessions in memory with an idle timeout and a cap. `InferencePool` runs the name model on worker threads. `NameModel` takes a `runner` option so all windows of a text run at once and the results are combined in window order, which gives exactly the same answer as the single thread path (there is a test for it). `http.ts` is the REST layer: loopback by default, bearer API keys compared in constant time, request size limit, no request bodies in logs, `cache-control: no-store`. `cli.ts` is the command line. `scripts/build-cli.ts` bundles it to `dist/cli/` with the worker, the model file and the web page beside it.
+`RedactService` holds sessions in memory with an idle timeout and a cap, and takes the team rules and the text reader as options. `InferencePool` runs the name model on worker threads. `NameModel` takes a `runner` option so all windows of a text run at once and the results are combined in window order, which gives exactly the same answer as the single thread path (there is a test for it). `http.ts` is the REST layer (including `scrub-image`, and `ocr` in the health check): loopback by default, bearer API keys compared in constant time, request size limit, no request bodies in logs, `cache-control: no-store`. `cli.ts` is the command line. `scripts/build-cli.ts` bundles it to `dist/cli/` with the worker, the model file and the web page beside it.
 
 ## Licensing (`src/license/`)
 
@@ -108,7 +136,7 @@ Tests: `tests/extension-seal.test.ts` and `tests/extension-dom.test.ts` (Vitest,
 
 ## Plan for the full tier
 
-Done: speed (worker pool), local service and command line, single tenant container files, license keys, Chrome extension, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.
+Done: speed (worker pool), local service and command line, single tenant container files, license keys, Chrome extension, industry profiles, team rules files, reading scans, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.
 
 1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
 2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.
@@ -119,7 +147,7 @@ Done: speed (worker pool), local service and command line, single tenant contain
 ## Known limits
 
 * The name model finds full names only. A client first name or surname that stands alone in lowercase text, with no client list loaded, is missed. Very unusual names and names with a middle initial that the model has not seen can also be missed, which is what the review screen is for.
-* Word pictures, charts and embedded objects, and scanned PDF pages, are not read. The tool reports them.
+* Word pictures, charts and embedded objects are not read. The tool reports them. Scanned PDF pages and picture files are read only on the command line and the server, with the limits above. The single page and the extension skip scanned pages and say so.
 * The extension has not been run on the live AI sites. Its page selectors follow how those sites are built and are tested on stand in pages with the same kinds of editor, and the sites change without notice, so each one needs a check in a real browser. A paste into a ProseMirror box turns blank lines into paragraph breaks. The extension does not stop a prompt from being sent unmasked, and it does not rewrite a reply on the page. A long prompt takes about three seconds per page of text because the name model runs on one thread.
 * A PDF comes back as masked text, not as a PDF. Table layout in a PDF turns into lines of text, so column headers can end up far from their values.
 * Long documents are slow with the model on (about four milliseconds per word piece on a slow machine).

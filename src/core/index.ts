@@ -9,3 +9,5 @@ export { parseCsv, stringifyCsv } from './csv.js';
 export { planTable, maskTable, classifyHeader, detectHeaderRow, type TablePlan, type ColumnPlan, type TableReport, type ColumnAction } from './columns.js';
 export { planXlsx, maskXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
 export { maskDocx, type DocxReport, type DocxResult } from './docx.js';
+export { PROFILES, PROFILE_IDS, isProfileId, resolveProfiles, validVin, type Profile, type ProfileId, type ResolvedProfiles } from './profiles.js';
+export { RULES_FORMAT, MIN_PASSPHRASE, RulesError, emptyRules, checkRules, applyRules, captureRules, sealRules, openRules, type TeamRules } from './rules.js';

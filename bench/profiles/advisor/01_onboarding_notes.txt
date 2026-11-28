@@ -1,0 +1,4 @@
+Onboarding call with [[Priya Raman]] and [[Arun Raman]] on 10/14. Household id [[HH-20871]] is set up in {{Salesforce}}, joint {{Schwab}} acct [[4417-8832]], transfer coming in from {{Fidelity}}. DOB [[3/14/1966]] and [[8/2/1961]].
+[[Priya]]'s passport no. [[543219876]] was copied for KYC. [[Arun]]'s driver's license number is [[R455-221-61-117-0]], expires 2027.
+They hold an {{Allianz}} annuity, contract number is [[AZ-99120344]], and want to look at surrendering it. Their CPA is [[Jennifer Anderson]] at {{Baker Tilly}}.
+Next step: send the {{DocuSign}} packet to [[priya.raman@raman-family.example]] and confirm the {{Pershing}} cutoff.

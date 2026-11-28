@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { PROFILE_IDS, isProfileId } from '../core/index.js';
 import { LimitError } from '../license/license.js';
 import { PdfError } from '../pdf/extract.js';
 import type { RedactService } from './service.js';
@@ -25,6 +26,15 @@ function json(res: ServerResponse, status: number, body: unknown) {
   const data = JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(data) });
   res.end(data);
+}
+
+function profilesOf(b: Record<string, unknown>): string[] | undefined {
+  if (b.profiles === undefined) return undefined;
+  const bad = (m: string) => Object.assign(new Error(m), { status: 400 });
+  if (!Array.isArray(b.profiles) || b.profiles.some((p) => typeof p !== 'string')) throw bad('"profiles" must be a list of industry names.');
+  const unknown = (b.profiles as string[]).filter((p) => !isProfileId(p));
+  if (unknown.length) throw bad(`Unknown industry profile: ${unknown.join(', ')}. Choose from ${PROFILE_IDS.join(', ')}.`);
+  return b.profiles as string[];
 }
 
 function same(a: string, b: string): boolean {
@@ -67,7 +77,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
     const path = url.pathname;
     try {
       if (req.method === 'GET' && path === '/healthz') {
-        return json(res, 200, { ok: true, version: cfg.version, model: !!service.model, threads: service.threads, plan: service.license.plan, license: service.license.status, sessions: service.openSessions });
+        return json(res, 200, { ok: true, version: cfg.version, model: !!service.model, ocr: service.canReadScans, threads: service.threads, plan: service.license.plan, license: service.license.status, sessions: service.openSessions });
       }
       if (req.method === 'GET' && path === '/' && cfg.uiFile) {
         const html = readFileSync(cfg.uiFile);
@@ -84,18 +94,19 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
         const b = await readJson(req, max);
         const { id, roster } = service.newSession({
           roster: b.roster === undefined ? undefined : str(b.roster, 'roster'),
-          strict: b.strict === true,
+          strict: typeof b.strict === 'boolean' ? b.strict : undefined,
           model: b.model === false ? false : true,
           allowlist: Array.isArray(b.allowlist) ? b.allowlist.map(String) : undefined,
           maskAllDates: typeof b.maskAllDates === 'boolean' ? b.maskAllDates : undefined,
           firstNamesAlone: typeof b.firstNamesAlone === 'boolean' ? b.firstNamesAlone : undefined,
+          profiles: profilesOf(b),
         });
         return json(res, 201, { sessionId: id, roster });
       }
       // One shot: scrub or restore without keeping anything afterwards
       if (req.method === 'POST' && path === '/v1/scrub') {
         const b = await readJson(req, max);
-        const { id, session } = service.newSession({ roster: typeof b.roster === 'string' ? b.roster : undefined, strict: b.strict === true, model: b.model === false ? false : true });
+        const { id, session } = service.newSession({ roster: typeof b.roster === 'string' ? b.roster : undefined, strict: typeof b.strict === 'boolean' ? b.strict : undefined, model: b.model === false ? false : true, profiles: profilesOf(b) });
         try {
           const out = await session.scrubText(str(b.text, 'text'));
           return json(res, 200, { text: out.text, counts: out.counts, spans: out.spans.map(({ start, end, type, token, confidence, reason }) => ({ start, end, type, token, confidence, reason })), leftovers: out.leftovers });
@@ -128,7 +139,12 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
         if (req.method === 'POST' && parts[3] === 'scrub-pdf') {
           const b = await readJson(req, max);
           const out = await session.scrubPdf(Buffer.from(str(b.pdf, 'pdf'), 'base64'), typeof b.password === 'string' ? b.password : undefined);
-          return json(res, 200, { text: out.text, pages: out.pages, emptyPages: out.emptyPages, counts: out.counts, leftovers: out.leftovers });
+          return json(res, 200, { text: out.text, pages: out.pages, emptyPages: out.emptyPages, ocrPages: out.ocrPages, ocrBlocked: out.ocrBlocked, counts: out.counts, leftovers: out.leftovers });
+        }
+        if (req.method === 'POST' && parts[3] === 'scrub-image') {
+          const b = await readJson(req, max);
+          const out = await session.scrubImage(Buffer.from(str(b.image, 'image'), 'base64'));
+          return json(res, 200, { text: out.text, read: out.read, counts: out.counts, leftovers: out.leftovers });
         }
         if (req.method === 'POST' && parts[3] === 'restore') {
           const b = await readJson(req, max);

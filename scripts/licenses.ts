@@ -55,6 +55,8 @@ const md = [
   '|---|---|---|---|',
   '| Name model weights and vocabulary (Rampart Edge, converted to a compact file by `tools/export_name_model.py`) | 2.0.5 | CC0-1.0 | `@nationaldesignstudio/rampart-edge` on npm, by National Design Studio. Full upstream license and model card are in `models/name-model/upstream/`. |',
   '| Base model the above was distilled from (`microsoft/xtremedistil-l6-h256-uncased`) | n/a | MIT | Microsoft. Named in the upstream model card; the repository at github.com/microsoft/xtreme-distil-transformers is MIT licensed. |',
+  '| English text reading data (`eng.traineddata.gz`, the integer build of Tesseract `tessdata_best`, delivered in the npm package `@tesseract.js-data/eng`) | 4.0.0 | Apache-2.0 | Tesseract OCR project (github.com/tesseract-ocr/tessdata_best). The npm wrapper package is labeled MIT. Worth a look by your attorney before a paid release, since the wrapper and the data carry different labels. |',
+  '| Decoders shipped beside the PDF reader for fax style and JPEG 2000 scans (`jbig2.wasm`, `openjpeg.wasm`, `qcms_bg.wasm`, `quickjs-eval.wasm`) | from pdfjs-dist | BSD-3-Clause (PDFium JBIG2), BSD-2-Clause (OpenJPEG), MIT (qcms, QuickJS), Apache-2.0 (the pdf.js wrappers) | Mozilla pdf.js. Their license files travel in `ocr/pdfjs-wasm/` next to them. |',
   '',
 ].join('\n');
 writeFileSync('docs/THIRD_PARTY.md', md);

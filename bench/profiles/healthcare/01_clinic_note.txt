@@ -1,0 +1,4 @@
+Patient: [[Maria Lopez]], MRN [[00123456]], DOB [[4/2/1951]]. Seen [[03/05/2024]] at {{Cleveland Clinic}} for follow up after hip surgery on [[February 12, 2024]].
+Insurance: {{Medicare}} MBI [[1EG4-TE5-MK73]], supplement through {{Aetna}}, member id: [[ZZ99887766]].
+Lives at [[88 Gulf Shore Dr, Naples FL 34102]]. Daughter [[Carmen Lopez]] is the emergency contact, [[239-555-0166]].
+Patient portal: [[https://mychart.example.org/p/123]]. Encounter # [[7788991122]]. Plan: {{physical therapy}} twice weekly, recheck in six weeks.

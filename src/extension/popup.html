@@ -46,6 +46,24 @@
 </section>
 
 <section>
+  <h2>Industry rules</h2>
+  <p class="muted">Add the identifiers your documents carry, such as policy, claim, case and record numbers. Common firms and carriers stay readable.</p>
+  <div id="profileList"></div>
+</section>
+
+<section>
+  <h2>Team rules file</h2>
+  <p class="muted">Open the encrypted file your firm made. It sets the industries, the never hide list and patterns, and replaces your saved client list when the file holds one.</p>
+  <label class="field">Passphrase<input id="rulesPass" type="password" autocomplete="off" placeholder="at least 12 characters"></label>
+  <div class="row">
+    <button id="openRules" type="button">Open rules file</button>
+    <button id="dropRules" type="button" class="sec">Stop using it</button>
+    <input id="rulesFile" type="file" accept=".cwrules,.json" hidden>
+  </div>
+  <p id="rulesMsg" class="muted" role="status"></p>
+</section>
+
+<section>
   <h2>Masking</h2>
   <label class="check"><input type="checkbox" id="strict"> Strict mode (mask more, accept more false masks)</label>
   <label class="check"><input type="checkbox" id="maskAllDates"> Mask every date, not only birth dates</label>

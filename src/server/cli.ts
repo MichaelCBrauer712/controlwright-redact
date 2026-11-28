@@ -1,11 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { Vault } from '../core/index.js';
+import { PROFILE_IDS, PROFILES, Session, Vault, checkRules, emptyRules, isProfileId, openRules, sealRules, type TeamRules } from '../core/index.js';
 import { describeLimit, LimitError, type LicenseState } from '../license/license.js';
 import { ENFORCED, stateFor } from '../license/config.js';
 import { startHttp } from './http.js';
-import { loadModelBytes, uiPath, version, workerPath } from './files.js';
+import { loadModelBytes, ocrFiles, uiPath, version, workerPath } from './files.js';
+import { TesseractOcr } from '../ocr/tesseract.js';
 import { RedactService } from './service.js';
 
 const HELP = `Controlwright Redact ${version()}
@@ -14,19 +15,23 @@ Masks client names, IDs and other personal data in text, CSV and Excel files bef
 Everything runs on this computer. Nothing is sent anywhere.
 
 Usage
-  controlwright-redact scrub <file> [options]     mask a .txt, .md, .csv, .xlsx, .docx or .pdf file
+  controlwright-redact scrub <file> [options]     mask a .txt, .md, .csv, .xlsx, .docx, .pdf or image file
   controlwright-redact restore <file> --vault <file> [options]
                                                    put the original values back in text an AI returned
   controlwright-redact serve [options]            start the local server and container API
+  controlwright-redact rules build|show ...       make or inspect an encrypted team rules file
   controlwright-redact license [--license <file>]  show what the installed license allows
   controlwright-redact version
 
 Options for scrub
   --roster <file>        client list, one person or ID per line
+  --profile <list>       industry rules to switch on, comma separated: ${PROFILE_IDS.join(', ')}
+  --rules <file>         encrypted team rules file (client list, never hide list, industries, patterns)
   --out <file>           where to write the result (default: <name>.scrubbed.<ext>)
   --vault <file>         write the encrypted key file needed to restore (default: <name>.cwvault)
   --strict               catch more, at the cost of more false masks
   --no-model             rules and client list only, no name model
+  --no-ocr               do not read scanned pages or images (they are read by default when the license allows)
   --threads <n>          worker threads for the name model (default: all cores)
 
 Options for restore
@@ -36,6 +41,13 @@ Options for restore
 License: put the key in a file and pass --license <file>, set CW_LICENSE_FILE, or save it as ~/.controlwright/license.key.
 Without a license the demo limits apply (short text, small tables, no Excel, no server).
 
+Team rules: make the file once with
+  controlwright-redact rules build --out team.cwrules [--name <text>] [--roster <file>] [--profile <list>]
+                                   [--allow <file>] [--patterns <json file>] [--strict] [--all-dates]
+and share it. The passphrase comes from the environment variable named by --rules-passphrase-env
+(default CW_RULES_PASSPHRASE), at least 12 characters, and should travel by a different route than the file.
+rules show <file> prints what a file holds, counts only, no client names.
+
 Passphrase for the key file: set it in the environment variable named by --passphrase-env
 (default CW_PASSPHRASE). It is never taken from the command line, so it stays out of shell history.
 
@@ -44,6 +56,7 @@ Options for serve
   --port <n>             default 8787
   --api-key-env <name>   environment variable holding the API key (default CW_API_KEY)
   --roster <file>        default client list for new sessions
+  --rules <file>         team rules every new session starts from (passphrase as above)
   --threads <n>          worker threads for the name model
 `;
 
@@ -55,7 +68,7 @@ function parse(argv: string[]) {
     if (a.startsWith('--')) {
       const k = a.slice(2);
       const next = argv[i + 1];
-      if (['strict', 'no-model', 'help'].includes(k)) flags[k] = true;
+      if (['strict', 'no-model', 'no-ocr', 'help', 'all-dates'].includes(k)) flags[k] = true;
       else if (next === undefined || next.startsWith('--')) throw new Error(`--${k} needs a value.`);
       else {
         flags[k] = next;
@@ -64,6 +77,30 @@ function parse(argv: string[]) {
     } else pos.push(a);
   }
   return { flags, pos };
+}
+
+/** Industry names from --profile, checked so a typo is an error and not a silently weaker mask. */
+function profilesFrom(flags: Record<string, string | true>): string[] | undefined {
+  if (typeof flags.profile !== 'string') return undefined;
+  const ids = flags.profile.split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+  const bad = ids.filter((p) => !isProfileId(p));
+  if (bad.length) throw new Error(`Unknown industry profile: ${bad.join(', ')}. Choose from ${PROFILE_IDS.join(', ')}.`);
+  return ids;
+}
+
+function rulesPassphrase(flags: Record<string, string | true>): string {
+  const name = typeof flags['rules-passphrase-env'] === 'string' ? flags['rules-passphrase-env'] : 'CW_RULES_PASSPHRASE';
+  const v = process.env[name];
+  if (!v) throw new Error(`Set the team rules passphrase in the environment variable ${name} first.`);
+  return v;
+}
+
+async function loadRules(flags: Record<string, string | true>): Promise<TeamRules | undefined> {
+  if (typeof flags.rules !== 'string') return undefined;
+  if (!existsSync(flags.rules)) throw new Error(`Cannot find the rules file ${flags.rules}.`);
+  const { rules, warnings } = await openRules(readFileSync(flags.rules, 'utf8'), rulesPassphrase(flags));
+  for (const w of warnings) console.error(`Note: ${w}`);
+  return rules;
 }
 
 function passphrase(flags: Record<string, string | true>): string {
@@ -79,6 +116,15 @@ async function licenseState(flags: Record<string, string | true>): Promise<Licen
   if (existsSync(file)) key = readFileSync(file, 'utf8');
   else if (typeof flags.license === 'string') throw new Error(`Cannot find the license file ${file}.`);
   return stateFor(key);
+}
+
+const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.bmp', '.gif', '.tif', '.tiff', '.webp']);
+
+/** The scanned page reader, or undefined when it was switched off or its files are not next to the program. */
+function makeOcr(flags: Record<string, string | true>): TesseractOcr | undefined {
+  if (flags['no-ocr']) return undefined;
+  const files = ocrFiles();
+  return files ? new TesseractOcr(files) : undefined;
 }
 
 function sibling(file: string, mid: string, newExt?: string): string {
@@ -114,9 +160,12 @@ export async function main(argv: string[]): Promise<number> {
     const modelBytes = flags['no-model'] ? null : loadModelBytes();
     if (!flags['no-model'] && !modelBytes) console.error('Note: the name model file was not found, so only rules and the client list are used.');
     const license = await licenseState(flags);
-    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license });
+    const rules = await loadRules(flags);
+    const profiles = profilesFrom(flags);
+    const ocr = makeOcr(flags);
+    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license, rules, ocr });
     try {
-      const { session } = service.newSession({ roster: typeof flags.roster === 'string' ? readFileSync(flags.roster, 'utf8') : undefined, strict: flags.strict === true });
+      const { session } = service.newSession({ roster: typeof flags.roster === 'string' ? readFileSync(flags.roster, 'utf8') : undefined, strict: flags.strict === true ? true : undefined, profiles });
       const ext = extname(file).toLowerCase();
       const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'scrubbed', ext === '.pdf' ? '.txt' : undefined);
       let summary = '';
@@ -130,11 +179,20 @@ export async function main(argv: string[]): Promise<number> {
         summary = `${res.report.items} item(s) masked in the Word file`;
         for (const w of res.report.warnings) console.error(`Check: ${w}`);
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
+      } else if (IMAGE_EXT.has(ext)) {
+        if (!ocr) throw new Error(flags['no-ocr'] ? 'Reading a picture needs the text reader, which --no-ocr switched off.' : 'The text reader files were not found next to the program, so pictures cannot be read here.');
+        const res = await session.scrubImage(readFileSync(file));
+        writeFileSync(out, res.text);
+        summary = res.read ? `${res.spans.length} item(s) masked in the text read from the picture` : 'No text was found in the picture';
+        console.error('Check: the text was read by software and may contain mistakes. Compare it with the picture before you rely on it. The result is text; the picture itself is not changed.');
+        if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (ext === '.pdf') {
         const res = await session.scrubPdf(readFileSync(file), typeof flags['pdf-password'] === 'string' ? flags['pdf-password'] : undefined);
         writeFileSync(out, res.text);
-        summary = `${res.spans.length} item(s) masked in ${res.pages} page(s) of text`;
-        if (res.emptyPages.length) console.error(`Check: page(s) ${res.emptyPages.join(', ')} had no text (scanned pages are not read yet).`);
+        summary = `${res.spans.length} item(s) masked in ${res.pages} page(s)`;
+        if (res.ocrPages.length) console.error(`Check: page(s) ${res.ocrPages.join(', ')} were scans and were read by software, which may contain mistakes. Compare them with the pages before you rely on the result.`);
+        if (res.ocrBlocked) console.error('Check: this PDF has scanned pages, and reading scans needs a license. They were left out.');
+        if (res.emptyPages.length && !res.ocrBlocked) console.error(`Check: page(s) ${res.emptyPages.join(', ')} gave no text${ocr ? ' even after reading them as pictures' : flags['no-ocr'] ? ' (reading scans is switched off)' : ' (the text reader files were not found next to the program)'}.`);
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (ext === '.csv') {
         const res = await session.scrubCsv(readFileSync(file, 'utf8'));
@@ -179,9 +237,10 @@ export async function main(argv: string[]): Promise<number> {
     const license = await licenseState(flags);
     if (!license.limits.server) throw new LimitError(describeLimit('server', license), 'server');
     const modelBytes = flags['no-model'] ? null : loadModelBytes();
-    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license });
+    const rules = await loadRules(flags);
+    const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license, rules, ocr: makeOcr(flags) });
     const server = await startHttp(service, { host, port, apiKeys, uiFile: uiPath(), version: version(), log: (l) => console.log(l) });
-    console.log(`Controlwright Redact ${version()} listening on http://${host}:${port}  (name model ${modelBytes ? `on, ${service.threads} thread(s)` : 'off'}, API key ${apiKeys.length ? 'required' : 'not set'}, ${license.message})`);
+    console.log(`Controlwright Redact ${version()} listening on http://${host}:${port}  (name model ${modelBytes ? `on, ${service.threads} thread(s)` : 'off'}, scan reader ${service.canReadScans ? 'on' : 'off'}, API key ${apiKeys.length ? 'required' : 'not set'}, ${license.message})`);
     const stop = async () => {
       server.close();
       await service.shutdown();
@@ -190,6 +249,51 @@ export async function main(argv: string[]): Promise<number> {
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
     await new Promise(() => {});
+  }
+
+  if (cmd === 'rules') {
+    const [sub, ...more] = pos;
+    if (sub === 'show') {
+      const file = more[0];
+      if (!file || !existsSync(file)) throw new Error('Give the rules file to show.');
+      const { rules, warnings } = await openRules(readFileSync(file, 'utf8'), rulesPassphrase(flags));
+      const lines = rules.roster.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+      const stats = new Session().setRoster(rules.roster);
+      console.log(`${rules.name} (${rules.updated})${rules.note ? `: ${rules.note}` : ''}`);
+      console.log(`Industries: ${rules.profiles.length ? rules.profiles.map((id) => PROFILES[id as keyof typeof PROFILES].name).join(', ') : 'none'}`);
+      console.log(`Client list: ${lines} line(s), ${stats.people} people, ${stats.orgs} trusts or companies, ${stats.ids} ID values`);
+      console.log(`Never hide: ${rules.allowlist.length}. Patterns: ${rules.customPatterns.length}. Column rules: ${rules.columnRules.length}.`);
+      console.log(`Strict: ${rules.strict ? 'yes' : 'no'}. Hide every date: ${rules.maskAllDates ? 'yes' : 'no'}.`);
+      for (const w of warnings) console.log(`Note: ${w}`);
+      return 0;
+    }
+    if (sub === 'build') {
+      if (typeof flags.out !== 'string') throw new Error('Give the output file with --out <file>.');
+      const read = (f: unknown) => (typeof f === 'string' ? readFileSync(f, 'utf8') : '');
+      let patterns: unknown[] = [];
+      if (typeof flags.patterns === 'string') {
+        try {
+          patterns = JSON.parse(readFileSync(flags.patterns, 'utf8')) as unknown[];
+        } catch {
+          throw new Error('The patterns file must be a JSON list of {"name", "regex", "type"} objects.');
+        }
+      }
+      const rules = checkRules({
+        ...emptyRules(),
+        name: typeof flags.name === 'string' ? flags.name : 'Team rules',
+        note: typeof flags.note === 'string' ? flags.note : '',
+        roster: read(flags.roster),
+        profiles: profilesFrom(flags) ?? [],
+        allowlist: read(flags.allow).split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+        customPatterns: patterns,
+        strict: flags.strict === true,
+        maskAllDates: flags['all-dates'] === true,
+      }).rules;
+      writeFileSync(flags.out, await sealRules(rules, rulesPassphrase(flags)));
+      console.log(`Wrote ${flags.out}. Share the passphrase by a different route than the file.`);
+      return 0;
+    }
+    throw new Error('Use: rules build --out <file> ... or rules show <file>');
   }
 
   console.error(`Unknown command "${cmd}". Run controlwright-redact help.`);

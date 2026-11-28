@@ -1,4 +1,5 @@
-import { Session, Vault, parseCsv, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan } from '../core/index.js';
+import { PROFILES, PROFILE_IDS, RulesError, Session, Vault, emptyRules, openRules, parseCsv, sealRules, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan, type TeamRules } from '../core/index.js';
+import { TYPE_WORDS } from '../core/types.js';
 import { NameModel } from '../model/index.js';
 import modelBytes from '../../models/name-model/name-model.cwnm';
 import { ENFORCED, stateFor } from '../license/config.js';
@@ -166,15 +167,19 @@ $('rosterSample').addEventListener('click', () => {
 });
 
 /* ---------- settings ---------- */
-function applySettings(): void {
-  const s = session.settings;
-  s.guessNames = ($('optGuess') as HTMLInputElement).checked;
-  applyModel();
-  s.firstNamesAlone = ($('optFirst') as HTMLInputElement).checked;
-  s.maskAllDates = ($('optDates') as HTMLInputElement).checked;
-  s.strict = ($('optStrict') as HTMLInputElement).checked;
-  s.allowlist = ($('optAllow') as HTMLTextAreaElement).value.split('\n').map((l) => l.trim()).filter(Boolean);
-  const custom: typeof s.customPatterns = [];
+/** Rules loaded from a team file. Its patterns and column rules sit beside the ones typed here. */
+let teamRules: TeamRules | null = null;
+
+for (const id of PROFILE_IDS) {
+  const p = PROFILES[id];
+  $('profileList').append(
+    el('label', {}, el('input', { type: 'checkbox', id: `prof-${id}`, 'data-profile': id }), ` ${p.name}: ${p.summary}`),
+  );
+}
+const checkedProfiles = (): string[] => PROFILE_IDS.filter((id) => ($(`prof-${id}`) as HTMLInputElement).checked);
+
+function parseCustomLines(): { custom: TeamRules['customPatterns']; bad: string[] } {
+  const custom: TeamRules['customPatterns'] = [];
   const bad: string[] = [];
   for (const line of ($('optCustom') as HTMLTextAreaElement).value.split('\n')) {
     const t = line.trim();
@@ -193,11 +198,89 @@ function applySettings(): void {
       bad.push(t);
     }
   }
-  s.customPatterns = custom;
+  return { custom, bad };
+}
+
+function applySettings(): void {
+  const s = session.settings;
+  s.guessNames = ($('optGuess') as HTMLInputElement).checked;
+  applyModel();
+  s.firstNamesAlone = ($('optFirst') as HTMLInputElement).checked;
+  s.maskAllDates = ($('optDates') as HTMLInputElement).checked;
+  s.strict = ($('optStrict') as HTMLInputElement).checked;
+  s.profiles = checkedProfiles();
+  s.allowlist = ($('optAllow') as HTMLTextAreaElement).value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const { custom, bad } = parseCustomLines();
+  s.customPatterns = [...(teamRules?.customPatterns ?? []), ...custom];
+  s.columnRules = teamRules?.columnRules ?? [];
   setStatus('settingsStatus', bad.length ? `Saved, but ${bad.length} pattern line(s) were skipped because they are not valid: ${bad.join('; ')}` : 'Saved.', bad.length ? 'warn' : 'ok');
   void rerun();
 }
 $('settingsApply').addEventListener('click', applySettings);
+
+/* ---------- team rules file ---------- */
+function showRulesChip(): void {
+  $('rulesClear').classList.toggle('hidden', !teamRules);
+}
+
+$('rulesSave').addEventListener('click', async () => {
+  const pass = ($('rulesPass') as HTMLInputElement).value;
+  try {
+    const rules: TeamRules = {
+      ...emptyRules(),
+      name: teamRules?.name ?? 'Team rules',
+      note: teamRules?.note ?? '',
+      roster: ($('rosterText') as HTMLTextAreaElement).value,
+      profiles: checkedProfiles(),
+      allowlist: ($('optAllow') as HTMLTextAreaElement).value.split('\n').map((l) => l.trim()).filter(Boolean),
+      customPatterns: [...(teamRules?.customPatterns ?? []), ...parseCustomLines().custom],
+      columnRules: teamRules?.columnRules ?? [],
+      strict: ($('optStrict') as HTMLInputElement).checked,
+      maskAllDates: ($('optDates') as HTMLInputElement).checked,
+      firstNamesAlone: ($('optFirst') as HTMLInputElement).checked,
+      guessNames: ($('optGuess') as HTMLInputElement).checked,
+    };
+    const file = await sealRules(rules, pass);
+    download(`controlwright-redact-rules-${rules.updated}.cwrules`, file, 'application/json');
+    setStatus('rulesStatus', 'Saved. Send the passphrase to your team by a different route than the file.', 'ok');
+  } catch (err) {
+    setStatus('rulesStatus', err instanceof RulesError ? err.message : `Could not save: ${(err as Error).message}`, err instanceof RulesError ? 'warn' : 'bad');
+  }
+});
+
+$('rulesFile').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  const pass = ($('rulesPass') as HTMLInputElement).value;
+  if (!pass) return setStatus('rulesStatus', 'Type the passphrase first, then open the file again.', 'warn');
+  try {
+    const { rules, warnings } = await openRules(await f.text(), pass);
+    teamRules = { ...rules, customPatterns: rules.customPatterns, columnRules: rules.columnRules };
+    ($('rosterText') as HTMLTextAreaElement).value = rules.roster;
+    ($('optAllow') as HTMLTextAreaElement).value = rules.allowlist.join('\n');
+    ($('optCustom') as HTMLTextAreaElement).value = '';
+    ($('optGuess') as HTMLInputElement).checked = rules.guessNames;
+    ($('optFirst') as HTMLInputElement).checked = rules.firstNamesAlone;
+    ($('optDates') as HTMLInputElement).checked = rules.maskAllDates;
+    ($('optStrict') as HTMLInputElement).checked = rules.strict;
+    for (const id of PROFILE_IDS) ($(`prof-${id}`) as HTMLInputElement).checked = rules.profiles.includes(id);
+    applyRoster();
+    applySettings();
+    showRulesChip();
+    const bits = [`${rules.profiles.length} industry ${rules.profiles.length === 1 ? 'profile' : 'profiles'}`, `${rules.customPatterns.length} patterns`, `${rules.allowlist.length} never hide`];
+    setStatus('rulesStatus', `Loaded "${rules.name}" from ${rules.updated}: ${bits.join(', ')}.${warnings.length ? ' ' + warnings.join(' ') : ''}`, warnings.length ? 'warn' : 'ok');
+  } catch (err) {
+    setStatus('rulesStatus', err instanceof RulesError ? err.message : `Could not open: ${(err as Error).message}`, 'bad');
+  }
+});
+
+$('rulesClear').addEventListener('click', () => {
+  teamRules = null;
+  showRulesChip();
+  applySettings();
+  setStatus('rulesStatus', 'Stopped using the loaded rules. The client list and the other boxes are as you left them.', 'ok');
+});
 
 /* ---------- scrub: text ---------- */
 type FileDoc =
@@ -210,7 +293,9 @@ let lastText: string | null = null;
 let overrides: Overrides = { keep: [], mask: [] };
 let runToken = 0;
 const input = $('input') as HTMLTextAreaElement;
-const TYPE_LABEL: Record<string, string> = { NAME: 'Names', TRUST: 'Trusts', SSN: 'SSNs', EIN: 'EINs', ACCOUNT: 'Accounts', ROUTING: 'Routing numbers', CARD: 'Cards', EMAIL: 'Emails', PHONE: 'Phones', DOB: 'Birth dates', DATE: 'Dates', ADDRESS: 'Addresses', CUSTOM: 'Other' };
+const TYPE_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(TYPE_WORDS).map(([t, w]) => [t, w[1].charAt(0).toUpperCase() + w[1].slice(1)]),
+);
 
 input.addEventListener('input', () => {
   if (fileDoc) {
@@ -399,11 +484,11 @@ $('fileInput').addEventListener('change', async (e) => {
       lastText = null;
       if (!pdf.text.trim()) {
         input.value = '';
-        setStatus('status', 'No text was found in this PDF. It is probably a scan, and reading scanned pages is not available yet.', 'bad');
+        setStatus('status', 'No text was found in this PDF. It is probably a scan. This page cannot read scans. The command line program and the local server can, and they keep everything on your computer.', 'bad');
         return;
       }
       input.value = pdf.text;
-      const skipped = pdf.emptyPages.length ? ` Page${pdf.emptyPages.length === 1 ? '' : 's'} ${pdf.emptyPages.join(', ')} had no text and ${pdf.emptyPages.length === 1 ? 'was' : 'were'} skipped. Scanned pages are not read yet.` : '';
+      const skipped = pdf.emptyPages.length ? ` Page${pdf.emptyPages.length === 1 ? '' : 's'} ${pdf.emptyPages.join(', ')} had no text and ${pdf.emptyPages.length === 1 ? 'was' : 'were'} skipped. Scanned pages are not read in this page.` : '';
       setStatus('status', `Read ${pdf.pages} page${pdf.pages === 1 ? '' : 's'}. The text is below. Press Scrub.${skipped}`, pdf.emptyPages.length ? 'warn' : 'ok');
       return;
     } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 declare const __VERSION__: string | undefined;
 
@@ -39,4 +40,16 @@ export function version(): string {
   } catch {
     return 'dev';
   }
+}
+
+/** Where the text reader's files are: the data file, and the bundled worker script in the packaged program. */
+export function ocrFiles(): { langPath: string; workerPath?: string; pdfWasmUrl?: string } | null {
+  const dir = process.env.CW_OCR_DIR;
+  const lang = find(dir ? `${dir}/eng.traineddata.gz` : '', './ocr/eng.traineddata.gz', '../../node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz');
+  if (!lang) return null;
+  const worker = find(dir ? `${dir}/ocr-worker.cjs` : '', './ocr/ocr-worker.cjs');
+  const fromSource = import.meta.url.endsWith('.ts');
+  if (!worker && !fromSource) return null;
+  const wasm = find(dir ? `${dir}/pdfjs-wasm/jbig2.wasm` : '', './ocr/pdfjs-wasm/jbig2.wasm', '../../node_modules/pdfjs-dist/wasm/jbig2.wasm');
+  return { langPath: dirname(lang), ...(worker ? { workerPath: worker } : {}), ...(wasm ? { pdfWasmUrl: pathToFileURL(dirname(wasm)).href + '/' } : {}) };
 }

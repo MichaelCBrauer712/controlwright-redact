@@ -97,7 +97,16 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
     const f = fold(word);
     const prev = seeds.get(f);
     if (prev === undefined) seeds.set(f, { key, form });
-    else if (prev && prev.key !== key) seeds.set(f, null); // two different people share the word
+    else if (prev && prev.key !== key) {
+      // "Mr. Hendricks" and "Robert Hendricks" are one person: the word keeps the longer name's identity.
+      const a = prev.key.startsWith('text:') ? prev.key.slice(5) : null;
+      const b = key.startsWith('text:') ? key.slice(5) : null;
+      if (a && b && (a.endsWith(' ' + b) || b.endsWith(' ' + a))) {
+        const longer = a.length >= b.length ? prev.key : key;
+        const words = longer.slice(5).split(' ');
+        seeds.set(f, { key: longer, form: fold(words[words.length - 1]) === f ? 'last' : fold(words[0]) === f ? 'first' : 'full' });
+      } else seeds.set(f, null); // two different people share the word
+    }
   };
   for (const s of spans) {
     if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey || s.confidence < 0.7) continue;
@@ -169,7 +178,7 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   const spans: Span[] = [];
   if (opts.roster) spans.push(...detectRoster(text, opts.roster, { firstNamesAlone: opts.firstNamesAlone ?? true, idsOnly: opts.idsOnly }));
   spans.push(...detectPatterns(text, { strict: opts.strict, maskAllDates: opts.maskAllDates }));
-  if (!opts.idsOnly && opts.guessNames !== false) spans.push(...detectNames(text, { strict: opts.strict }));
+  if (!opts.idsOnly && opts.guessNames !== false) spans.push(...detectNames(text, { strict: opts.strict, labels: opts.nameLabels }));
   if (opts.customPatterns?.length) spans.push(...detectCustom(text, opts.customPatterns));
   const modelSpans: Span[] = [];
   let nameModelRan = false;

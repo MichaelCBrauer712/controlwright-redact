@@ -1,4 +1,4 @@
-import type { EntityType } from '../core/types.js';
+import type { ColumnRule, CustomPattern, EntityType } from '../core/types.js';
 import type { VaultJson } from '../core/vault.js';
 
 /** What the popup lets a person change. Stored in chrome.storage.local. */
@@ -12,7 +12,19 @@ export interface ExtSettings {
 
 export const DEFAULT_SETTINGS: ExtSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, showButtons: true };
 
+/** What a loaded team rules file adds besides the client list, which is stored sealed on its own. */
+export interface TeamExtras {
+  name: string;
+  updated: string;
+  allowlist: string[];
+  customPatterns: CustomPattern[];
+  columnRules: ColumnRule[];
+  guessNames: boolean;
+}
+
 export const STORE = {
+  profiles: 'profiles',
+  team: 'team',
   settings: 'settings',
   license: 'licenseKey',
   rosterBlob: 'rosterBlob',
@@ -71,6 +83,9 @@ export interface WorkerInit {
   modelUrl: string;
   vault?: VaultJson;
   settings: ExtSettings;
+  /** Industry profiles that are switched on. */
+  profiles: string[];
+  team: TeamExtras | null;
   roster: string | null;
   rosterState: EngineStatus['roster'];
   rosterMessage: string;
@@ -79,6 +94,9 @@ export interface WorkerInit {
 export interface WorkerConfig {
   op: 'config';
   settings: ExtSettings;
+  /** Industry profiles that are switched on. */
+  profiles: string[];
+  team: TeamExtras | null;
   roster: string | null;
   rosterState: EngineStatus['roster'];
   rosterMessage: string;

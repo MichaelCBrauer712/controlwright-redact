@@ -22,6 +22,11 @@
   --t-ADDRESS: #e9d5ff;
   --t-DOB: #fbcfe8;
   --t-DATE: #fbcfe8;
+  --t-POLICY: #c7e9f5;
+  --t-CASE: #d9d4f7;
+  --t-MEMBER: #cdeede;
+  --t-LICENSE: #fde2c4;
+  --t-NET: #e0e7ff;
   --t-CUSTOM: #e2e8f0;
 }
 @media (prefers-color-scheme: dark) {
@@ -49,6 +54,11 @@
     --t-ADDRESS: #51317a;
     --t-DOB: #7a2a56;
     --t-DATE: #7a2a56;
+    --t-POLICY: #1d4f63;
+    --t-CASE: #3d3470;
+    --t-MEMBER: #1f5a45;
+    --t-LICENSE: #6e4a22;
+    --t-NET: #2f3a73;
     --t-CUSTOM: #3a4656;
   }
 }
@@ -126,6 +136,11 @@ mark.t-SSN, mark.t-EIN { background: var(--t-SSN); }
 mark.t-EMAIL, mark.t-PHONE { background: var(--t-EMAIL); }
 mark.t-ADDRESS { background: var(--t-ADDRESS); }
 mark.t-DOB, mark.t-DATE { background: var(--t-DOB); }
+mark.t-POLICY, mark.t-CLAIM { background: var(--t-POLICY); }
+mark.t-CASE, mark.t-CLIENTID { background: var(--t-CASE); }
+mark.t-MRN, mark.t-MEMBER { background: var(--t-MEMBER); }
+mark.t-LICENSE, mark.t-PASSPORT, mark.t-VIN, mark.t-PIN { background: var(--t-LICENSE); }
+mark.t-IP, mark.t-URL { background: var(--t-NET); }
 mark.lo { box-shadow: inset 0 -2px 0 var(--warn); }
 .counts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.9rem 0 0.2rem; }
 .counts .chip { margin: 0; font-size: 0.8rem; padding: 0.15rem 0.6rem; }

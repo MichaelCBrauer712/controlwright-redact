@@ -29,7 +29,7 @@ export interface IdEntry {
 
 const PARTICLES = new Set(['van', 'von', 'de', 'del', 'della', 'di', 'da', 'la', 'le', 'du', 'der', 'den', 'st', 'san', 'bin', 'al', 'el', 'mc', 'mac']);
 
-const ID_PREFIX = /^(NAME|TRUST|SSN|EIN|ACCOUNT|ACCT|EMAIL|PHONE|ADDRESS|ALLOW|IGNORE)\s*:\s*(.+)$/i;
+const ID_PREFIX = /^(NAME|TRUST|SSN|EIN|ACCOUNT|ACCT|EMAIL|PHONE|ADDRESS|POLICY|CLAIM|CASE|MRN|MEMBER|LICENSE|PASSPORT|VIN|CLIENTID|ALLOW|IGNORE)\s*:\s*(.+)$/i;
 
 function looksLikeOrg(s: string): boolean {
   return tokenize(s).some((t) => isOrgWord(t.fold));

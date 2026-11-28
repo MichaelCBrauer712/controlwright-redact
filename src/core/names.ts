@@ -5,6 +5,9 @@ import type { Span } from './types.js';
 const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
 const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc']);
 const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
+/** Words that follow a profile label without being a person: "Patient ID", "Client No.". */
+const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list']);
+const CORP_END = new Set(['llc', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'pllc', 'pc', 'pa', 'na', 'trust']);
 
 function nameLike(t: Token): boolean {
   return (t.shape === 'title' || t.shape === 'upper') && !COMMON_WORDS.has(t.fold) && !isOrgWord(t.fold);
@@ -36,7 +39,7 @@ function readName(text: string, tokens: Token[], from: number, max = 3): number 
 }
 
 /** Names the roster cannot know: salutations, titles, signatures, trusts, and first name plus surname pairs. */
-export function detectNames(text: string, opts: { strict?: boolean } = {}): Span[] {
+export function detectNames(text: string, opts: { strict?: boolean; labels?: string[] } = {}): Span[] {
   const tokens = tokenize(text);
   const out: Span[] = [];
   const taken = new Array<boolean>(tokens.length).fill(false);
@@ -81,7 +84,7 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
     const strong = STRONG_PREFIX.has(t.fold) && /^[ \t]*:?[ \t]*$/.test(between);
     const weak = WEAK_PREFIX.has(t.fold) && /^[ \t]*:?[ \t]+$/.test(between);
     if (!strong && !weak) continue;
-    if (taken[i + 1]) continue;
+    if (taken[i + 1] || LABEL_STOP.has(next.fold)) continue;
     const prevChar = text[t.start - 1];
     if (t.shape === 'lower' && prevChar && !/\s/.test(prevChar)) continue;
     const last = readName(text, tokens, i + 1);
@@ -125,6 +128,33 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
     if (!roleLead) continue;
     const last = readName(text, tokens, i);
     if (last >= 0) push(i, last, 0.72, 'context', 'Name after a role such as CPA, attorney or family member');
+  }
+
+  // Words a profile says introduce a person in its documents: "Patient: Maria Lopez", "plaintiff John Reyes", "insured Dana Cole".
+  if (opts.labels?.length) {
+    const alt = opts.labels.map((l) => l.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).filter(Boolean).join('|');
+    const lead = new RegExp(`(?:^|[^\\p{L}])(?:${alt})(?:\\s+name)?(?:(\\s*[:\\-]\\s*)|\\s+)$`, 'iu');
+    for (let i = 0; i < tokens.length; i++) {
+      if (taken[i]) continue;
+      const t = tokens[i];
+      if (!nameLike(t) || t.initial || t.shape === 'lower' || LABEL_STOP.has(t.fold) || (t.shape === 'upper' && t.text.length <= 3 && !FIRST_NAMES.has(t.fold))) continue;
+      const m = lead.exec(text.slice(Math.max(0, t.start - 40), t.start));
+      if (!m) continue;
+      let last = readName(text, tokens, i);
+      if (last < 0) continue;
+      // A single capitalised word after a bare label ("Patient Education") is too weak. With a colon or a second name word it is a name.
+      if (last === i && !m[1] && !FIRST_NAMES.has(t.fold)) continue;
+      const reason = `Name after "${m[0].replace(/^[^\p{L}]/u, '').trim()}"`;
+      // "Defendant: Acme Realty LLC" is one party: take the company ending too and call it a company.
+      const next = tokens[last + 1];
+      if (next && sameLine(text, tokens[last], next) && CORP_END.has(next.fold)) {
+        for (let k = i; k <= last + 1; k++) taken[k] = true;
+        const slice = text.slice(t.start, next.end);
+        out.push({ start: t.start, end: next.end, type: 'TRUST', source: 'context', confidence: m[1] ? 0.8 : 0.7, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' '), reason });
+        continue;
+      }
+      push(i, last, m[1] ? 0.8 : 0.7, 'context', reason);
+    }
   }
 
   // "cc peter": a lowercase first name after cc or bcc

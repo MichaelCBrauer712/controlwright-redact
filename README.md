@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: 0.7.0. The page, the command line and local server, Word and PDF files, signed license keys and a Chrome extension are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
+Status: 0.8.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
@@ -12,9 +12,12 @@ Status: 0.7.0. The page, the command line and local server, Word and PDF files, 
 2. **Pattern detection.** SSN and ITIN, EIN, ABA routing numbers (checksum), card numbers (Luhn), accounts, phone numbers, emails, birth dates, street addresses and city, state and ZIP.
 3. **Name finding for people who are not on the list.** A 1.4 MB name model reads the text in any casing, so "spoke with marcus delgado" is found with no title, greeting or capital letter to go on. Rules add titles, greetings, signatures, introductions ("spoke with"), roles ("his CPA, ..."), trusts and a first name dictionary. The model runs inside the page in plain TypeScript and can be switched off in Settings.
 4. **Spreadsheets.** CSV and XLSX files get a column plan: mask, keep, or scan for each column. Securities data such as symbols, quantities and market values is left alone. XLSX sheet names, cell notes, headers, footers and document properties are scrubbed as well.
-5. **Word and PDF files.** A Word (.docx) file comes back as a Word file with the same formatting. The body, headers, footers, footnotes, comments, tracked changes, field codes, link addresses, author names and document properties are all masked, and the thumbnail is removed. A name that Word split across several formatting runs is still found. Pictures, charts and embedded objects cannot be read, and the tool says so. A PDF is read for its text, which is then masked like pasted text. The result is masked text, not a redacted copy of the PDF. Scanned pages have no text to read, so they are reported and skipped. Reading scans (OCR) is not built yet.
-6. **Review screen.** Every mask is highlighted. Click one to leave it visible. Select any text to hide it. A final check lists words that are still visible and might be names.
-7. **Reversible tokens.** `[NAME_1]`, `[SSN_1]` and so on. Paste the AI's answer back in and the real values return, even if the AI changed the brackets. The token key can be saved as an encrypted file (PBKDF2 SHA-256 with 250,000 iterations, AES-GCM).
+5. **Word and PDF files.** A Word (.docx) file comes back as a Word file with the same formatting. The body, headers, footers, footnotes, comments, tracked changes, field codes, link addresses, author names and document properties are all masked, and the thumbnail is removed. A name that Word split across several formatting runs is still found. Pictures, charts and embedded objects inside a Word file cannot be read, and the tool says so. A PDF is read for its text, which is then masked like pasted text. The result is masked text, not a redacted copy of the PDF.
+6. **Scans and pictures.** On the command line and the local server, a PDF page with no text and a picture file (`.png`, `.jpg`, `.bmp`, `.gif`, `.tif`, `.webp`) are read by a text reader that runs on the computer, then masked like any other text. See "Scans and pictures" below for what it can and cannot do. The single page and the Chrome extension cannot do this, because their security policy forbids the workers and WebAssembly a text reader needs, so they report scanned pages and skip them.
+7. **Industry profiles.** Pick the kinds of firm you are: financial advisors, CPAs and tax preparers, insurance, legal, or healthcare. Each adds the identifiers that kind of firm sees (policy, claim, case, matter and medical record numbers, vehicle numbers, bar numbers, PINs, driver's license and passport numbers), the labels that introduce a person ("insured:", "plaintiff:", "patient:", "beneficiary:"), column rules for spreadsheets, and a list of well known firms, carriers, courts and systems that must stay readable. Profiles can be combined.
+8. **Team rules file.** One person sets up the client list, the never hide list, the industries and the firm's own patterns, and saves them as one encrypted file. Everyone else opens it with the passphrase and starts from the same rules. The file is always encrypted because it carries the client list.
+9. **Review screen.** Every mask is highlighted. Click one to leave it visible. Select any text to hide it. A final check lists words that are still visible and might be names.
+10. **Reversible tokens.** `[NAME_1]`, `[SSN_1]` and so on. Paste the AI's answer back in and the real values return, even if the AI changed the brackets. The token key can be saved as an encrypted file (PBKDF2 SHA-256 with 250,000 iterations, AES-GCM).
 
 ## Use it
 
@@ -67,7 +70,23 @@ node dist/cli/controlwright-redact restore ai-answer.txt --vault notes.cwvault
 CW_API_KEY=a-long-random-value node dist/cli/controlwright-redact serve --port 8787
 ```
 
-`scrub` handles `.txt`, `.md`, `.csv`, `.xlsx`, `.docx` and `.pdf` (a Word file comes back as `.scrubbed.docx`, a PDF as `.scrubbed.txt`; `--pdf-password` opens a protected PDF) and writes an encrypted key file beside the result. `serve` listens on this computer only unless you pass `--host`, and refuses to listen on any other address without an API key. It serves the same web page at `/` and a small REST API under `/v1/` (sessions, scrub, scrub-csv, scrub-docx, scrub-pdf, restore, `/healthz`; Word and PDF files travel as base64 in the JSON body). Text is held in memory only and nothing is written to disk or logged. The name model runs on a pool of worker threads, one per core up to eight.
+`scrub` handles `.txt`, `.md`, `.csv`, `.xlsx`, `.docx`, `.pdf` and picture files (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif`, `.tif`, `.tiff`, `.webp`). A Word file comes back as `.scrubbed.docx`, a PDF or a picture as `.scrubbed.txt`; `--pdf-password` opens a protected PDF. It writes an encrypted key file beside the result. Useful options:
+
+* `--profile advisor,cpa,insurance,legal,healthcare` switches on industry rules (any mix). A misspelled name is an error, never a silently weaker mask.
+* `--rules team.cwrules` loads a team rules file. `rules build --out team.cwrules --roster clients.txt --profile advisor` makes one, and `rules show team.cwrules` prints counts only, never client names. The passphrase comes from the environment variable named by `--rules-passphrase-env` (default `CW_RULES_PASSPHRASE`) and must have at least 12 characters.
+* `--all-dates` masks every date, and `--no-ocr` leaves scans and pictures unread.
+
+`serve` listens on this computer only unless you pass `--host`, and refuses to listen on any other address without an API key. It serves the same web page at `/` and a small REST API under `/v1/` (sessions, scrub, scrub-csv, scrub-docx, scrub-pdf, scrub-image, restore, `/healthz`; Word, PDF and picture files travel as base64 in the JSON body; a session can name its `profiles`, and `/healthz` says whether the text reader is available). Text is held in memory only and nothing is written to disk or logged. The name model runs on a pool of worker threads, one per core up to eight.
+
+### Scans and pictures
+
+* The text reader is Tesseract (Apache-2.0) with English data, bundled in `dist/cli/ocr/`. It never touches the network. A test (`tests/ocr-offline.test.ts`) runs the real command line on a picture and on scanned PDFs with every connection, name lookup and fetch recorded and refused, reader threads included, and expects none.
+* A scanned PDF page is read from the picture stored in it, so JPEG, fax style (CCITT) and stencil mask scans work. A PDF that mixes typed pages and scans keeps the typed pages as they were and reads only the scans.
+* The output is text, not a changed picture. The tool does not black out the original image.
+* The reader makes mistakes, especially on poor scans, small print and numbers that look alike. Every result says so. Compare it with the picture before you rely on it, because a digit read wrongly can slip past a pattern check.
+* Not supported: handwriting, scans that are rotated or upside down, languages other than English, and text inside pictures that are inside Word files.
+* It is part of the paid plans. The free demo plan leaves scans unread and says why. Which plan gets it is a pricing choice that has not been made final.
+* Reading takes a few seconds per page and uses up to three threads (`CW_OCR_WORKERS` changes that).
 
 The `Dockerfile` and `docker-compose.example.yml` run the same server as a read only, non root, single tenant container for a firm's own network. They have not been built on a machine with Docker yet.
 
@@ -98,6 +117,7 @@ Speed: the model costs about four milliseconds per word piece on a slow machine,
 
 ## Privacy model
 
+* The healthcare profile masks every date and ZIP code and the identifiers on the HIPAA list, but Controlwright Redact does not claim that its output meets the HIPAA de identification standard. That is a legal question for your attorney and your compliance officer, and a person has to read the result.
 * The name model is a file inside the page. It is never downloaded, and it does not need WebAssembly, so the policy below stays as strict as it was.
 * No network access. The built file carries a Content Security Policy with `default-src 'none'` and `connect-src 'none'`, and only the page's own script, pinned by hash, may run.
 * No storage in the page. Nothing is written to localStorage, cookies or disk. Closing the tab erases the client list and the token key. The extension is the one place something is kept: the client list, if you choose to save it, is stored encrypted (PBKDF2 and AES-GCM) and unreadable without your passphrase, and the token map lives in memory only.
@@ -112,6 +132,8 @@ src/model/    name model: tokenizer, inference engine, detector
 models/       the name model file, its license and provenance
 tools/        converter that makes the model file from the upstream package
 hosted/       account, billing and license site (code only, not deployed)
+src/ocr/      text reader for scans and pictures (Node only)
+src/pdf/      PDF text and page picture extraction
 src/license/  signed license keys and plan limits
 src/server/   command line, local server, worker thread pool (Node only)
 src/extension/ Chrome extension: service worker, engine page and worker, page script, popup

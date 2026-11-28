@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { Session } from '../core/index.js';
+import { PROFILE_IDS, Session, applyRules, isProfileId, type TeamRules } from '../core/index.js';
 import { NameModel } from '../model/index.js';
 import { openState, type LicenseState } from '../license/license.js';
+import type { OcrProvider } from '../core/types.js';
 import { InferencePool } from './pool.js';
 
 export interface ServiceConfig {
@@ -17,6 +18,10 @@ export interface ServiceConfig {
   maxSessions?: number;
   /** What the license allows. Open when left out. */
   license?: LicenseState;
+  /** Team rules every new session starts from. A request can still add to or replace parts of them. */
+  rules?: TeamRules;
+  /** Reads scanned pages and images. Without it a scanned page is reported as empty. */
+  ocr?: OcrProvider & { close?(): Promise<void> };
 }
 
 export interface SessionOptions {
@@ -27,6 +32,8 @@ export interface SessionOptions {
   allowlist?: string[];
   maskAllDates?: boolean;
   firstNamesAlone?: boolean;
+  /** Industry profiles to switch on, for example ["advisor", "insurance"]. Replaces the ones from the team rules. */
+  profiles?: string[];
 }
 
 interface Slot {
@@ -46,9 +53,13 @@ export class RedactService {
   private readonly ttl: number;
   private readonly max: number;
   readonly license: LicenseState;
+  private readonly rules: TeamRules | null;
+  private readonly ocr: (OcrProvider & { close?(): Promise<void> }) | null;
 
   constructor(cfg: ServiceConfig = {}) {
     this.license = cfg.license ?? openState();
+    this.rules = cfg.rules ?? null;
+    this.ocr = cfg.ocr ?? null;
     this.ttl = (cfg.sessionMinutes ?? 60) * 60_000;
     this.max = cfg.maxSessions ?? 200;
     const threads = cfg.threads ?? 99;
@@ -62,6 +73,11 @@ export class RedactService {
     }
   }
 
+  /** True when scanned pages and images can be read. */
+  get canReadScans(): boolean {
+    return this.ocr !== null;
+  }
+
   get threads(): number {
     return this.pool?.size ?? 0;
   }
@@ -71,9 +87,16 @@ export class RedactService {
     if (this.sessions.size >= this.max) throw new Error('Too many open sessions. Close some or try again later.');
     const session = new Session();
     session.license = this.license;
+    session.ocr = this.ocr;
     let roster: ReturnType<Session['setRoster']> | undefined;
+    if (this.rules) roster = applyRules(session, this.rules);
+    if (o.profiles) {
+      const bad = o.profiles.filter((id) => !isProfileId(id));
+      if (bad.length) throw new Error(`Unknown industry profile: ${bad.join(', ')}. Choose from ${PROFILE_IDS.join(', ')}.`);
+      session.settings.profiles = [...new Set(o.profiles)];
+    }
     if (o.roster) roster = session.setRoster(o.roster);
-    session.settings.strict = !!o.strict;
+    if (o.strict !== undefined || !this.rules) session.settings.strict = !!o.strict;
     if (o.maskAllDates !== undefined) session.settings.maskAllDates = o.maskAllDates;
     if (o.firstNamesAlone !== undefined) session.settings.firstNamesAlone = o.firstNamesAlone;
     if (o.allowlist) session.settings.allowlist = o.allowlist;
@@ -106,5 +129,6 @@ export class RedactService {
   async shutdown(): Promise<void> {
     this.sessions.clear();
     await this.pool?.close();
+    await this.ocr?.close?.();
   }
 }

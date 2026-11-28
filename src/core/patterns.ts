@@ -238,11 +238,11 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   for (let i = 0; i < addr.length - 1; i++) {
     const a = addr[i];
     const b = addr[i + 1];
-    if (a.reason !== 'Street address' || b.reason !== 'City, state and ZIP' || b.start < a.end) continue;
+    if ((a.reason !== 'Street address' && a.reason !== 'PO Box') || b.reason !== 'City, state and ZIP' || b.start < a.end) continue;
     const gap = text.slice(a.end, b.start);
     if (gap.length > 40 || !/^[,\s]*(?:[\p{Lu}][\p{L}.'\u2019-]*[ \t]*){0,3},?[ \t]*$/u.test(gap)) continue;
     a.end = b.end;
-    a.reason = 'Street address with city, state and ZIP';
+    a.reason = a.reason === 'PO Box' ? 'PO Box with city, state and ZIP' : 'Street address with city, state and ZIP';
     a.entityKey = 'ADDRESS:' + text.slice(a.start, a.end).toLowerCase().replace(/\s+/g, ' ');
     out.splice(out.indexOf(b), 1);
   }
@@ -267,7 +267,9 @@ export function detectCustom(text: string, patterns: CustomPattern[]): Span[] {
         type: p.type ?? 'CUSTOM',
         source: 'custom',
         confidence: p.confidence ?? 0.9,
-        entityKey: `${p.type ?? 'CUSTOM'}:${m[0].toLowerCase()}`,
+        // A person found by a custom rule must share a token with the same person found by the name rules and the model.
+        entityKey: p.type === 'NAME' || p.type === 'TRUST' ? 'text:' + m[0].toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '') : `${p.type ?? 'CUSTOM'}:${m[0].toLowerCase()}`,
+        ...(p.type === 'NAME' ? { form: 'full' as const } : {}),
         reason: `Custom pattern: ${p.name}`,
       });
     }

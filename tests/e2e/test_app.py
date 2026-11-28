@@ -251,6 +251,55 @@ async def main():
         csp_errs = [c for c in console if "Content Security Policy" in c]
         check("reading pdf and word files caused no policy violations", not csp_errs, str(csp_errs))
 
+        # industry profiles and the team rules file
+        await page.click("#clearBtn")
+        await page.click("#tab-settings")
+        await page.check("#prof-insurance")
+        await page.click("#settingsApply")
+        await page.click("#tab-scrub")
+        await page.fill("#input", "Insured: Dana Cole. Policy number: HO3-4481920-01. Claim # CL-2024-889123. Policy limit of $500,000 applies.")
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#textResult:not(.hidden)", timeout=120000)
+        po = await page.input_value("#output")
+        check("an industry profile masks policy and claim numbers and keeps amounts", "[POLICY_1]" in po and "[CLAIM_1]" in po and "HO3-4481920-01" not in po and "$500,000" in po, po)
+        await page.click("#tab-settings")
+        await page.fill("#rulesPass", "short")
+        await page.click("#rulesSave")
+        check("a short rules passphrase is refused", "at least 12" in await page.inner_text("#rulesStatus"), await page.inner_text("#rulesStatus"))
+        await page.fill("#rulesPass", "correct horse battery staple")
+        async with page.expect_download() as d6:
+            await page.click("#rulesSave")
+        dl6 = await d6.value
+        p6 = TMP + "/team.cwrules"
+        await dl6.save_as(p6)
+        rules_blob = open(p6).read()
+        check("team rules file is encrypted", "controlwright-redact-rules" in rules_blob and "Hargrove" not in rules_blob and "insurance" not in rules_blob and "Smith" not in rules_blob)
+        page2 = await ctx.new_page()
+        await page2.goto(URL)
+        await page2.click("#tab-settings")
+        await page2.fill("#rulesPass", "wrong wrong wrong wrong")
+        await page2.set_input_files("#rulesFile", p6)
+        for _ in range(60):
+            if "Wrong passphrase" in await page2.inner_text("#rulesStatus"): break
+            await asyncio.sleep(0.25)
+        check("a wrong passphrase does not open the rules file", "Wrong passphrase" in await page2.inner_text("#rulesStatus"), await page2.inner_text("#rulesStatus"))
+        await page2.fill("#rulesPass", "correct horse battery staple")
+        await page2.set_input_files("#rulesFile", p6)
+        for _ in range(60):
+            if (await page2.inner_text("#rulesStatus")).startswith("Loaded"): break
+            await asyncio.sleep(0.25)
+        check("the rules file loads the industry, client list and settings on a fresh page", (await page2.inner_text("#rulesStatus")).startswith("Loaded") and await page2.is_checked("#prof-insurance") and "Hargrove" in await page2.input_value("#rosterText"), await page2.inner_text("#rulesStatus"))
+        await page2.click("#tab-scrub")
+        await page2.fill("#input", "Linda Hargrove-Cole filed claim # CL-2024-889123 on policy number: HO3-4481920-01.")
+        await page2.click("#scrubBtn")
+        await page2.wait_for_selector("#textResult:not(.hidden)", timeout=120000)
+        po2 = await page2.input_value("#output")
+        check("loaded rules mask the listed client and the industry numbers", "Hargrove" not in po2 and "[CLAIM_1]" in po2 and "[POLICY_1]" in po2, po2)
+        await page2.click("#tab-settings")
+        await page2.click("#rulesClear")
+        check("rules can be dropped again", "Stopped using" in await page2.inner_text("#rulesStatus"))
+        await page2.close()
+
         # network lockdown
         ext_before_probe = [u for u in requests if not u.startswith(("file:", "data:", "blob:"))]
         res = await page.evaluate("""async () => { try { await fetch('https://example.com/'); return 'fetched'; } catch (e) { return 'blocked: ' + e.message; } }""")

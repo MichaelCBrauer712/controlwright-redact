@@ -1,0 +1,5 @@
+Enrollment change request, group no. [[55012]] ({{Aetna}} PPO).
+Subscriber: [[Elaine Fontaine]], member id: [[XQ8841920077]], DOB [[9/21/1974]].
+Dependent: [[Julien Fontaine]], born [[2/3/2009]]. Add to the policy effective 1/1.
+Beneficiary [[Claire Fontaine]] for the {{MetLife}} life policy, certificate number [[MX-7765432]].
+Notes: agent [[Samira Haddad]] will submit through {{Zenefits}}; waiting period is {{90 days}}.

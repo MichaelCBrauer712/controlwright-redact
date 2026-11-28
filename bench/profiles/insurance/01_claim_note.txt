@@ -1,0 +1,4 @@
+FNOL taken 3/2 by [[Kevin Doyle]]. Insured: [[Dana Cole]], policy number: [[HO3-4481920-01]], claim # [[CL-2024-889123]]. Loss at [[2815 Palm Ridge Blvd, Naples FL 34114]], water damage from a {{washing machine}} supply line.
+Insured's cell is [[239-555-0148]], email [[dana.cole@example.test]]. Adjuster [[Marcus Webb]] scheduled an inspection. {{State Farm}} is the mortgagee's carrier on the rental.
+Claimant on the auto side, [[Tomas Reyes]], VIN [[1HGCM82633A004352]], plate [[ABC1234]], driver's license [[C400-123-45-678-0]]. {{Progressive}} insures his car.
+Policy limit of {{$500,000}} applies. Reserve set at {{$18,000}}.

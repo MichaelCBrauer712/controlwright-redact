@@ -2,7 +2,7 @@ import { detect } from './detect.js';
 import { COMMON_WORDS, isOrgWord } from './lexicon.js';
 import { maskText } from './mask.js';
 import { digitsOnly, fold, tokenize } from './normalize.js';
-import type { DetectOptions, EntityType, Span } from './types.js';
+import type { ColumnRule, DetectOptions, EntityType, Span } from './types.js';
 import type { Vault } from './vault.js';
 
 export type ColumnAction = 'mask' | 'keep' | 'scan';
@@ -52,9 +52,16 @@ const KEEP_RE =
 
 const AMOUNT_RE = /^[\s$€£(+-]*[\d,]*\.?\d+[)%\s]*$/;
 
-export function classifyHeader(header: string): { action: ColumnAction | 'ambiguous'; type?: EntityType; reason: string } {
+export function classifyHeader(header: string, extra: ColumnRule[] = []): { action: ColumnAction | 'ambiguous'; type?: EntityType; reason: string } {
   const h = fold(header).replace(/[^a-z0-9#%]+/g, ' ').trim();
   if (!h) return { action: 'scan', reason: 'No header' };
+  for (const r of extra) {
+    try {
+      if (new RegExp(r.re).test(h)) return { action: 'mask', type: r.type, reason: r.why };
+    } catch {
+      /* a bad rule in a rules file is skipped */
+    }
+  }
   for (const r of MASK_RULES) if (r.re.test(h)) return { action: 'mask', type: r.type, reason: r.why };
   if (h === 'account' || h === 'acct' || h === 'a c') return { action: 'ambiguous', type: 'ACCOUNT', reason: 'Account column, checking the values' };
   if (h === 'name' || h === 'names') return { action: 'ambiguous', type: 'NAME', reason: 'Name column, checking the values' };
@@ -94,7 +101,7 @@ export async function planTable(rows: string[][], opts: DetectOptions = {}): Pro
   const columns: ColumnPlan[] = [];
   for (let c = 0; c < header.length; c++) {
     const sample = data.slice(0, 40).map((r) => (r[c] ?? '').trim()).filter(Boolean);
-    const cls = classifyHeader(header[c] ?? '');
+    const cls = classifyHeader(header[c] ?? '', opts.columnRules);
     let action: ColumnAction;
     let type = cls.type;
     let reason = cls.reason;

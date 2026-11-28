@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { isProfileId } from '../core/profiles.js';
 import { Roster } from '../core/roster.js';
 import { Session } from '../core/session.js';
 import { Vault } from '../core/vault.js';
@@ -16,7 +17,17 @@ let rosterState: Pick<EngineStatus, 'roster' | 'rosterLines' | 'rosterMessage'> 
 let hadCheckpoint = false;
 
 async function configure(c: WorkerInit | WorkerConfig): Promise<void> {
-  session.settings = { ...session.settings, strict: c.settings.strict, maskAllDates: c.settings.maskAllDates, firstNamesAlone: c.settings.firstNamesAlone };
+  session.settings = {
+    ...session.settings,
+    strict: c.settings.strict,
+    maskAllDates: c.settings.maskAllDates,
+    firstNamesAlone: c.settings.firstNamesAlone,
+    profiles: (c.profiles ?? []).filter(isProfileId),
+    allowlist: c.team?.allowlist ?? [],
+    customPatterns: c.team?.customPatterns ?? [],
+    columnRules: c.team?.columnRules ?? [],
+    guessNames: c.team?.guessNames ?? true,
+  };
   session.license = await stateFor(c.licenseKey);
   rosterState = { roster: c.rosterState, rosterLines: 0, rosterMessage: c.rosterMessage };
   session.roster = new Roster();

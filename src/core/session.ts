@@ -3,9 +3,10 @@ import { parseCsv, stringifyCsv } from './csv.js';
 import { maskText, type Overrides } from './mask.js';
 import { residualCheck, type Leftover } from './residual.js';
 import { Roster } from './roster.js';
-import type { CustomPattern, DetectOptions, Detector, EntityType, MaskResult } from './types.js';
+import type { ColumnRule, CustomPattern, DetectOptions, Detector, EntityType, MaskResult, OcrProvider } from './types.js';
 import { Vault, type VaultJson } from './vault.js';
 import { maskDocx } from './docx.js';
+import { resolveProfiles } from './profiles.js';
 import { extractPdf, PdfError } from '../pdf/extract.js';
 import { describeLimit, LimitError, UNLIMITED, openState, type LicenseState } from '../license/license.js';
 import { maskXlsx, planXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
@@ -17,18 +18,26 @@ export interface SessionSettings {
   guessNames: boolean;
   allowlist: string[];
   customPatterns: CustomPattern[];
+  /** Header rules of your own, tried before the industry profiles and the built in ones. */
+  columnRules: ColumnRule[];
+  /** Industry profiles that are switched on (see profiles.ts). */
+  profiles: string[];
 }
 
 /** One working session: a roster, a token vault and the settings. Everything stays in memory. */
 export class Session {
   vault = new Vault();
   roster = new Roster();
+  /** The client list as it was given, kept so a team rules file can carry it. */
+  rosterText = '';
   detectors: Detector[] = [];
+  /** Reads scanned pages and images, when this build has a reader. */
+  ocr: OcrProvider | null = null;
   /** Reports progress while a table is masked. */
   progress?: (done: number, total: number) => void;
   /** Exact words the person asked to hide while reviewing a file. */
   manualTerms: Array<{ text: string; type: EntityType }> = [];
-  settings: SessionSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, guessNames: true, allowlist: [], customPatterns: [] };
+  settings: SessionSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, guessNames: true, allowlist: [], customPatterns: [], columnRules: [], profiles: [] };
 
   /** What the current license allows. Open until an app or server sets it. */
   license: LicenseState = openState();
@@ -51,11 +60,12 @@ export class Session {
   setRoster(text: string): ReturnType<Roster['stats']> {
     if (Number.isFinite(this.license.limits.maxRoster) && text.split(/\r?\n/).filter((l) => l.trim()).length > this.license.limits.maxRoster) this.deny('maxRoster');
     this.roster = Roster.parse(text);
+    this.rosterText = text;
     return this.roster.stats();
   }
 
   private allAllow(): string[] {
-    return [...this.settings.allowlist, ...this.roster.allow];
+    return [...this.settings.allowlist, ...this.roster.allow, ...resolveProfiles(this.settings.profiles).allow];
   }
 
   options(): DetectOptions {
@@ -67,7 +77,19 @@ export class Session {
       type: m.type,
       confidence: 1,
     }));
-    return { roster: this.roster, detectors: this.detectors, onProgress: this.progress, ...this.settings, customPatterns: [...this.settings.customPatterns, ...manual] };
+    const prof = resolveProfiles(this.settings.profiles);
+    const { profiles: _profiles, ...rest } = this.settings;
+    return {
+      roster: this.roster,
+      detectors: [...this.detectors, ...prof.detectors],
+      onProgress: this.progress,
+      ...rest,
+      maskAllDates: rest.maskAllDates || prof.maskAllDates,
+      allowlist: [...rest.allowlist, ...prof.allow],
+      customPatterns: [...prof.patterns, ...rest.customPatterns, ...manual],
+      nameLabels: prof.nameLabels,
+      columnRules: [...rest.columnRules, ...prof.columns],
+    };
   }
 
   async scrubText(text: string, overrides: Overrides = {}): Promise<MaskResult & { leftovers: Leftover[] }> {
@@ -117,10 +139,43 @@ export class Session {
     }
   }
 
-  async scrubPdf(data: ArrayBuffer | Uint8Array, password?: string): Promise<Awaited<ReturnType<Session['scrubText']>> & { pages: number; emptyPages: number[] }> {
+  /**
+   * Mask a PDF. Pages with no text layer are read with the OCR reader when there is one and the license allows it.
+   * `ocrPages` lists the pages read that way, `emptyPages` the pages that still gave nothing, and `ocrBlocked` is true
+   * when scanned pages were found but the plan does not include reading them.
+   */
+  async scrubPdf(data: ArrayBuffer | Uint8Array, password?: string): Promise<Awaited<ReturnType<Session['scrubText']>> & { pages: number; emptyPages: number[]; ocrPages: number[]; ocrBlocked: boolean }> {
     const pdf = await this.readPdf(data, password);
-    const res = await this.scrubText(pdf.text);
-    return { ...res, pages: pdf.pages, emptyPages: pdf.emptyPages };
+    let text = pdf.text;
+    let emptyPages = pdf.emptyPages;
+    const ocrPages: number[] = [];
+    let ocrBlocked = false;
+    if (pdf.emptyPages.length && this.ocr) {
+      if (!this.license.limits.ocr) ocrBlocked = true;
+      else {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+        const read = await this.ocr.pdfPages(bytes, pdf.emptyPages, password);
+        const parts = [...pdf.pageTexts];
+        for (const [page, t] of read) {
+          if (page < 1 || page > parts.length || t.replace(/\s+/g, '').length < 5) continue;
+          parts[page - 1] = t.trim();
+          ocrPages.push(page);
+        }
+        text = parts.join('\n\n');
+        emptyPages = pdf.emptyPages.filter((p) => !ocrPages.includes(p));
+      }
+    }
+    const res = await this.scrubText(text);
+    return { ...res, pages: pdf.pages, emptyPages, ocrPages, ocrBlocked };
+  }
+
+  /** Read the text in a picture and mask it. The result is text: the picture itself is not changed or returned. */
+  async scrubImage(data: Uint8Array): Promise<Awaited<ReturnType<Session['scrubText']>> & { read: number }> {
+    if (!this.license.limits.ocr) this.deny('ocr');
+    if (!this.ocr) throw new Error('Reading pictures needs the text reader that ships with the command line program and the local server. It is not part of this build.');
+    const text = (await this.ocr.image(data)).trim();
+    const res = await this.scrubText(text);
+    return { ...res, read: text.length };
   }
 
   restore(text: string): ReturnType<Vault['restore']> {

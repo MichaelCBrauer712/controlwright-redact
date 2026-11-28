@@ -1,3 +1,4 @@
+import { TYPE_WORDS } from '../core/types.js';
 /** Finding, reading and writing the prompt box of a chat site. Kept free of extension APIs so it can be tested on its own. */
 
 const PROMPT_SELECTORS = [
@@ -162,20 +163,7 @@ export function lastReply(doc: Document = document): string {
   return '';
 }
 
-const LABELS: Record<string, [string, string]> = {
-  NAME: ['name', 'names'],
-  TRUST: ['trust', 'trusts'],
-  SSN: ['SSN', 'SSNs'],
-  EIN: ['EIN', 'EINs'],
-  ACCOUNT: ['account number', 'account numbers'],
-  ROUTING: ['routing number', 'routing numbers'],
-  CARD: ['card number', 'card numbers'],
-  PHONE: ['phone number', 'phone numbers'],
-  EMAIL: ['email', 'emails'],
-  DOB: ['birth date', 'birth dates'],
-  DATE: ['date', 'dates'],
-  ADDRESS: ['address', 'addresses'],
-};
+const LABELS: Record<string, [string, string]> = TYPE_WORDS;
 
 export function describeCounts(counts: Record<string, number | undefined>): string {
   const parts = Object.entries(counts)

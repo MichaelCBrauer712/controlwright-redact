@@ -1,5 +1,7 @@
+import { PROFILE_IDS, PROFILES } from '../core/profiles.js';
+import { RulesError, openRules } from '../core/rules.js';
 import { seal, unseal } from './seal.js';
-import { DEFAULT_SETTINGS, STORE, type EngineReply, type EngineRequest, type EngineStatus, type ExtSettings, type Wire } from './protocol.js';
+import { DEFAULT_SETTINGS, STORE, type EngineReply, type EngineRequest, type EngineStatus, type ExtSettings, type TeamExtras, type Wire } from './protocol.js';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -95,8 +97,39 @@ async function loadSettings(): Promise<void> {
   }
 }
 
+async function loadProfiles(): Promise<void> {
+  const on = new Set(((await chrome.storage.local.get(STORE.profiles))[STORE.profiles] as string[] | undefined) ?? []);
+  const box = $('profileList');
+  box.replaceChildren();
+  for (const id of PROFILE_IDS) {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = `prof-${id}`;
+    cb.checked = on.has(id);
+    cb.addEventListener('change', async () => {
+      const cur = new Set(((await chrome.storage.local.get(STORE.profiles))[STORE.profiles] as string[] | undefined) ?? []);
+      if (cb.checked) cur.add(id);
+      else cur.delete(id);
+      await chrome.storage.local.set({ [STORE.profiles]: PROFILE_IDS.filter((p) => cur.has(p)) });
+      await engine({ op: 'reload' });
+    });
+    label.append(cb, ` ${PROFILES[id].name}`);
+    label.title = PROFILES[id].summary;
+    box.append(label);
+  }
+}
+
+async function showTeam(): Promise<void> {
+  const team = (await chrome.storage.local.get(STORE.team))[STORE.team] as TeamExtras | undefined;
+  if (team) say('rulesMsg', `Using "${team.name}" from ${team.updated}.`, 'good');
+}
+
 async function main(): Promise<void> {
   await loadSettings();
+  await loadProfiles();
+  await showTeam();
   await refresh();
   await loadRosterBox();
   try {
@@ -153,6 +186,42 @@ async function main(): Promise<void> {
     await engine({ op: 'reload' });
     await refresh();
     await loadRosterBox();
+  });
+
+  $('openRules').addEventListener('click', () => {
+    if (!$<HTMLInputElement>('rulesPass').value) return say('rulesMsg', 'Type the passphrase first, then choose the file.', 'bad');
+    $<HTMLInputElement>('rulesFile').click();
+  });
+  $('rulesFile').addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    const pass = $<HTMLInputElement>('rulesPass').value;
+    try {
+      const { rules, warnings } = await openRules(await f.text(), pass);
+      const team: TeamExtras = { name: rules.name, updated: rules.updated, allowlist: rules.allowlist, customPatterns: rules.customPatterns, columnRules: rules.columnRules, guessNames: rules.guessNames };
+      const cur: ExtSettings = { ...DEFAULT_SETTINGS, ...((await chrome.storage.local.get(STORE.settings))[STORE.settings] as Partial<ExtSettings> | undefined) };
+      await chrome.storage.local.set({
+        [STORE.team]: team,
+        [STORE.profiles]: rules.profiles,
+        [STORE.settings]: { ...cur, strict: rules.strict, maskAllDates: rules.maskAllDates, firstNamesAlone: rules.firstNamesAlone },
+        ...(rules.roster.trim() ? { [STORE.rosterBlob]: await seal(rules.roster, pass) } : {}),
+      });
+      if (rules.roster.trim()) await chrome.storage.session.set({ [STORE.rosterPass]: pass });
+      $<HTMLInputElement>('rulesPass').value = '';
+      await engine({ op: 'reload' });
+      for (const k of Object.keys(DEFAULT_SETTINGS) as Array<keyof ExtSettings>) $<HTMLInputElement>(k).checked = k === 'strict' ? rules.strict : k === 'maskAllDates' ? rules.maskAllDates : k === 'firstNamesAlone' ? rules.firstNamesAlone : cur[k];
+      await Promise.all([loadProfiles(), refresh(), loadRosterBox()]);
+      say('rulesMsg', `Loaded "${rules.name}" from ${rules.updated}.${warnings.length ? ' ' + warnings.join(' ') : ''}`, warnings.length ? 'bad' : 'good');
+    } catch (err) {
+      say('rulesMsg', err instanceof RulesError ? err.message : `Could not open the file: ${(err as Error).message}`, 'bad');
+    }
+  });
+  $('dropRules').addEventListener('click', async () => {
+    await chrome.storage.local.remove(STORE.team);
+    await engine({ op: 'reload' });
+    say('rulesMsg', 'Stopped using the team rules. Industries and the client list stay as they are.', 'good');
   });
 
   $('clear').addEventListener('click', async () => {

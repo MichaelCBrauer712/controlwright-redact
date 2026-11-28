@@ -1,5 +1,5 @@
 import { unseal } from './seal.js';
-import { DEFAULT_SETTINGS, STORE, type Boot, type EngineReply, type EngineRequest, type EngineStatus, type ExtSettings, type Wire } from './protocol.js';
+import { DEFAULT_SETTINGS, STORE, type Boot, type EngineReply, type EngineRequest, type EngineStatus, type ExtSettings, type TeamExtras, type Wire } from './protocol.js';
 import type { VaultJson } from '../core/vault.js';
 
 /**
@@ -28,7 +28,7 @@ async function ensureEngine(): Promise<void> {
 
 /** Reads what the engine needs from browser storage. The engine page cannot do this itself. */
 async function bootPayload(): Promise<Boot> {
-  const local = await chrome.storage.local.get([STORE.settings, STORE.license, STORE.rosterBlob]);
+  const local = await chrome.storage.local.get([STORE.settings, STORE.license, STORE.rosterBlob, STORE.profiles, STORE.team]);
   const session = await chrome.storage.session.get([STORE.rosterPass, STORE.vault]);
   const settings: ExtSettings = { ...DEFAULT_SETTINGS, ...(local[STORE.settings] as Partial<ExtSettings> | undefined) };
   const blob = local[STORE.rosterBlob] as string | undefined;
@@ -53,7 +53,15 @@ async function bootPayload(): Promise<Boot> {
   return {
     modelUrl: chrome.runtime.getURL('name-model.cwnm'),
     vault: session[STORE.vault] as VaultJson | undefined,
-    cfg: { settings, roster, rosterState, rosterMessage, licenseKey: (local[STORE.license] as string | undefined) ?? '' },
+    cfg: {
+      settings,
+      profiles: Array.isArray(local[STORE.profiles]) ? (local[STORE.profiles] as string[]) : [],
+      team: (local[STORE.team] as TeamExtras | undefined) ?? null,
+      roster,
+      rosterState,
+      rosterMessage,
+      licenseKey: (local[STORE.license] as string | undefined) ?? '',
+    },
   };
 }
 

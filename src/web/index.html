@@ -154,6 +154,9 @@ ALLOW: Mike Torres"></textarea>
     <label><input type="checkbox" id="optDates"> Hide every date, not only birth dates</label>
     <label><input type="checkbox" id="optStrict"> Strict mode: hide more when unsure, and match the last four digits of accounts. Expect extra masks to review.</label>
   </div>
+  <h3>Industry rules</h3>
+  <p class="muted small">Switch on the kinds of documents you handle. Each adds rules for that industry's identifiers, such as policy, claim, case and record numbers, and keeps its common firms readable.</p>
+  <div class="settings" id="profileList"></div>
   <h3>Never hide these</h3>
   <p class="muted small">One per line. Custodians and common firms are already included.</p>
   <textarea id="optAllow" rows="4" spellcheck="false" placeholder="Your own name&#10;Your firm"></textarea>
@@ -161,6 +164,16 @@ ALLOW: Mike Torres"></textarea>
   <p class="muted small">One per line as <code>Label | regular expression</code>, for example <code>Client ID | CL-\d{6}</code>.</p>
   <textarea id="optCustom" rows="3" spellcheck="false" placeholder="Client ID | CL-\d{6}"></textarea>
   <div class="row gap"><button class="btn primary" id="settingsApply" type="button">Save settings</button><span id="settingsStatus" class="muted" role="status"></span></div>
+  <h3>Team rules file</h3>
+  <p class="muted small">Save your client list, never hide list, industry choices and patterns as one encrypted file, so everyone in the firm loads the same rules. The file holds client names, so it is always encrypted and cannot be opened without the passphrase. Send the passphrase by a different route than the file.</p>
+  <div class="row gap wrap">
+    <input type="password" id="rulesPass" placeholder="Passphrase (12 or more characters)" autocomplete="new-password" aria-label="Team rules passphrase">
+    <button class="btn secondary" id="rulesSave" type="button">Save team rules file</button>
+    <label class="btn secondary" for="rulesFile">Open team rules file</label>
+    <input type="file" id="rulesFile" class="hidden" accept=".cwrules,.json">
+    <button class="btn secondary hidden" id="rulesClear" type="button">Stop using these rules</button>
+  </div>
+  <p id="rulesStatus" class="muted" role="status"></p>
   <div id="licenseBox" class="hidden">
     <h3>License</h3>
     <p class="muted small" id="licenseInfo"></p>

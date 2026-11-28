@@ -33,6 +33,21 @@ npm run e2e       # real browser test of the built file (needs python3, playwrig
 npm run licenses  # checks production dependency licenses, writes docs/THIRD_PARTY.md
 ```
 
+## Command line, local server and container
+
+```bash
+npm run build && npm run build:cli      # writes dist/cli/ (one folder, needs Node 22 or newer)
+export CW_PASSPHRASE='a long passphrase'   # protects the key file, never typed on the command line
+
+node dist/cli/controlwright-redact scrub notes.txt --roster clients.txt
+node dist/cli/controlwright-redact restore ai-answer.txt --vault notes.cwvault
+CW_API_KEY=a-long-random-value node dist/cli/controlwright-redact serve --port 8787
+```
+
+`scrub` handles `.txt`, `.md`, `.csv` and `.xlsx` and writes an encrypted key file beside the result. `serve` listens on this computer only unless you pass `--host`, and refuses to listen on any other address without an API key. It serves the same web page at `/` and a small REST API under `/v1/` (sessions, scrub, scrub-csv, restore, `/healthz`). Text is held in memory only and nothing is written to disk or logged. The name model runs on a pool of worker threads, one per core up to eight.
+
+The `Dockerfile` and `docker-compose.example.yml` run the same server as a read only, non root, single tenant container for a firm's own network. They have not been built on a machine with Docker yet.
+
 ## How accurate is it
 
 On 400 synthetic RIA documents with 2,218 labeled items and the client list loaded, the rules alone fully masked 93.2 percent. Adding the name model brought that to 99.9 percent. For people who are not on the client list the figure went from 76.2 to 99.8 percent, and for lowercase chat style text from 66.1 to 98.9 percent. With no client list loaded the figure is 88.4 percent, because client first names and surnames that stand alone can only come from the list. False masks of firm names, custodians and fund names fell as well, from 20 of 531 to 9 (all of them a client named Price next to the firm Price Waterhouse). The full tables are in `docs/BENCHMARK.md`.
@@ -58,6 +73,7 @@ src/core/     detection engine, tokens, tables (runs in the browser and in Node)
 src/model/    name model: tokenizer, inference engine, detector
 models/       the name model file, its license and provenance
 tools/        converter that makes the model file from the upstream package
+src/server/   command line, local server, worker thread pool (Node only)
 src/web/      the single page app
 bench/        synthetic data generator and scorer
 tests/        unit tests (Vitest) and a browser test (tests/e2e)

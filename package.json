@@ -1,6 +1,6 @@
 {
   "name": "controlwright-redact",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Local first PII masking for text and spreadsheets, built for RIA workflows.",
   "license": "UNLICENSED",
@@ -13,7 +13,9 @@
     "build": "tsx scripts/build.ts",
     "licenses": "tsx scripts/licenses.ts",
     "e2e": "python3 tests/e2e/test_app.py",
-    "check": "tsc --noEmit && vitest run"
+    "check": "tsc --noEmit && vitest run",
+    "build:cli": "tsx scripts/build-cli.ts",
+    "serve": "tsx src/server/cli.ts serve"
   },
   "dependencies": {
     "exceljs": "^4.4.0"

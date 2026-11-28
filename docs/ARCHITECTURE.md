@@ -69,7 +69,13 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 * `npm run e2e`: browser test of the shipped file.
 * `npm run licenses` and `npm audit`: dependency checks.
 
+## Server tier (`src/server/`)
+
+`RedactService` holds sessions in memory with an idle timeout and a cap. `InferencePool` runs the name model on worker threads. `NameModel` takes a `runner` option so all windows of a text run at once and the results are combined in window order, which gives exactly the same answer as the single thread path (there is a test for it). `http.ts` is the REST layer: loopback by default, bearer API keys compared in constant time, request size limit, no request bodies in logs, `cache-control: no-store`. `cli.ts` is the command line. `scripts/build-cli.ts` bundles it to `dist/cli/` with the worker, the model file and the web page beside it.
+
 ## Plan for the full tier
+
+Done: speed (worker pool), local service and command line, single tenant container files. Still open: license keys, hosted app, real sample evaluation.
 
 1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
 2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.

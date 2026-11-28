@@ -25,6 +25,11 @@ export interface NameModelOptions {
   cache?: Map<string, Analysis>;
   /** Largest number of texts kept in the cache. Default 400. */
   cacheSize?: number;
+  /**
+   * Runs one window through the network somewhere else, such as a pool of worker threads. When set, all windows of a
+   * text are submitted at once and the pool decides how many run in parallel. Results are identical to the built in engine.
+   */
+  runner?: (ids: Int32Array) => Promise<Float32Array>;
 }
 
 const HONORIFICS = new Set('cco cfo ceo coo cio cto cmo vp svp evp avp mr mrs ms mx dr esq cpa cfp cfa chfc'.split(' '));
@@ -126,15 +131,18 @@ export class NameModel implements Detector {
     const centrality = new Float32Array(n).fill(-1);
     const W = Math.min(this.opts.window, eng.header.arch.maxPositions - 2);
     const step = Math.max(1, W - this.opts.overlap);
-    let start = 0;
-    let done = 0;
-    while (start < n) {
+    const windows: Array<{ start: number; end: number; ids: Int32Array }> = [];
+    for (let start = 0; start < n; start += step) {
       const end = Math.min(start + W, n);
       const ids = new Int32Array(end - start + 2);
       ids[0] = eng.wp.cls;
       ids.set(enc.ids.subarray(start, end), 1);
       ids[ids.length - 1] = eng.wp.sep;
-      const logits = await eng.runAsync(ids, tick);
+      windows.push({ start, end, ids });
+      if (end >= n) break;
+    }
+    const apply = (w: { start: number; end: number }, logits: Float32Array) => {
+      const { start, end } = w;
       for (let i = start; i < end; i++) {
         const c = Math.min(i - start, end - 1 - i);
         // A token takes its answer from the window where it sits furthest from an edge, because it has the most context there.
@@ -146,11 +154,26 @@ export class NameModel implements Detector {
         prob[i] = r.pArg;
         pName[i] = r.pName;
       }
-      done = end;
-      this.onProgress?.(done, n);
-      if (end >= n) break;
-      start += step;
-      await tick();
+    };
+    const runner = this.opts.runner;
+    if (runner) {
+      let done = 0;
+      const all = await Promise.all(
+        windows.map(async (w) => {
+          const logits = await runner(w.ids);
+          done += w.end - w.start;
+          this.onProgress?.(Math.min(done, n), n);
+          return logits;
+        }),
+      );
+      windows.forEach((w, k) => apply(w, all[k]));
+    } else {
+      for (let k = 0; k < windows.length; k++) {
+        const w = windows[k];
+        apply(w, await eng.runAsync(w.ids, tick));
+        this.onProgress?.(w.end, n);
+        if (k + 1 < windows.length) await tick();
+      }
     }
     const out: Analysis = { enc, label, prob, pName };
     this.cache.set(text, out);

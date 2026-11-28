@@ -1,0 +1,13 @@
+# Example for one firm. Put the API key in an .env file next to this one: CW_API_KEY=a-long-random-value
+services:
+  redact:
+    image: controlwright-redact:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"   # reach it through your own reverse proxy or VPN, not the open internet
+    environment:
+      CW_API_KEY: ${CW_API_KEY:?set CW_API_KEY in .env}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]

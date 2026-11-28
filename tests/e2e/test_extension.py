@@ -34,7 +34,17 @@ PAGES = {
     "https://www.perplexity.ai/": ("""<!doctype html><title>Perplexity mock</title><body>
 <div class="prose" id="reply">Hello</div>
 <textarea id="box" placeholder="Ask anything" rows="3" cols="60"></textarea>
-<script>window.__state='';document.getElementById('box').addEventListener('input',e=>{window.__state=e.target.value})</script></body>""", None),
+<button id="go" type="button" aria-label="Submit" style="width:60px;height:30px">Go</button>
+<input id="q" type="text" placeholder="Search chats">
+<script>
+window.__state='';window.__sent=[];window.__qsent=[];
+const box=document.getElementById('box');
+box.addEventListener('input',e=>{window.__state=e.target.value});
+function send(){ if(!box.value.trim()) return; window.__sent.push(box.value); box.value=''; window.__state=''; }
+box.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.defaultPrevented){ e.preventDefault(); send(); } });
+document.getElementById('go').addEventListener('click',send);
+document.getElementById('q').addEventListener('keydown',e=>{ if(e.key==='Enter') window.__qsent.push(e.target.value) });
+</script></body>""", None),
 }
 
 results = []
@@ -100,6 +110,10 @@ async def main():
         check("the saved list is encrypted, not readable", blob and "Hendricks" not in blob and "controlwright-redact-sealed" in blob)
         st2 = await pop.inner_text("#status")
         check("status counts the loaded client list", "Client list loaded (" in st2, st2)
+
+        # The older checks below press Enter inside the editor to make a new paragraph, so the send guard is off for them.
+        await pop.uncheck("#sendGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === false)"))
 
         # ---- Claude mock: ProseMirror under a strict page policy
         page = await ctx.new_page()
@@ -222,6 +236,109 @@ async def main():
         await masked(pplx)
         state = await pplx.evaluate("window.__state")
         check("textarea: the page's own state sees the masked text", "[SSN_1]" in state and "412-67" not in state, state)
+
+        # ---- send guard
+        await pop.bring_to_front()
+        await pop.check("#sendGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === true)"))
+        g1 = await ctx.new_page()
+        await g1.goto("https://www.perplexity.ai/")
+        await g1.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        sent = lambda: g1.evaluate("window.__sent")
+        bar_text = "(document.querySelector('[data-controlwright-redact]').shadowRoot.querySelector('.warn.on')||{}).textContent || ''"
+        card_h4 = lambda t: f"[data-controlwright-redact] >> .card h4:has-text('{t}')"
+        async def press_until_sent(pg, want, tries=6):
+            for _ in range(tries):
+                await pg.keyboard.press("Enter")
+                got = await poll(lambda: pg.evaluate(f"window.__sent.length >= {want}"), tries=15, delay=200)
+                if got: return True
+            return False
+
+        LEAKY = "Please check on Robert J. Hendricks, SSN 412-67-9034."
+        await g1.click("#box")
+        await g1.keyboard.type(LEAKY)
+        badge = await poll(lambda: g1.evaluate(bar_text))
+        check("the bar warns while personal data is still visible in the box", badge and "unmasked" in badge, str(badge))
+        await g1.keyboard.press("Enter")
+        await g1.wait_for_selector(card_h4("Stopped before sending"), timeout=60000)
+        check("Enter is stopped and nothing is sent", await sent() == [], str(await sent()))
+        check("the stopped Enter adds no new line and keeps the text", await g1.evaluate("document.getElementById('box').value") == LEAKY)
+        panel = await g1.inner_text("[data-controlwright-redact] >> .card")
+        check("the panel says what is still visible", "SSN" in panel and "name" in panel, panel)
+
+        await g1.get_by_role("button", name="Send anyway").click()
+        went = await poll(lambda: g1.evaluate("window.__sent.length >= 1"))
+        check("Send anyway sends the message as it is", went and (await sent())[0] == LEAKY, str(await sent()))
+
+        await g1.click("#box")
+        await g1.keyboard.type(LEAKY)
+        await g1.keyboard.press("Enter")
+        await g1.wait_for_selector(card_h4("Stopped before sending"), timeout=60000)
+        await g1.get_by_role("button", name="Mask now").click()
+        await masked(g1)
+        panel = await g1.inner_text("[data-controlwright-redact] >> .card")
+        check("after Mask now the panel says to read it and send", "Read it" in panel, panel)
+        boxv = await g1.evaluate("document.getElementById('box').value")
+        check("Mask now masked the box without sending", "[SSN_1]" in boxv and "412-67" not in boxv and len(await sent()) == 1, boxv)
+        ok = await press_until_sent(g1, 2)
+        s2 = (await sent())[1] if len(await sent()) > 1 else ""
+        check("the masked message is sent on the next Enter", ok and "[SSN_1]" in s2 and "Hendricks" not in s2 and "412-67" not in s2, s2)
+
+        await g1.click("#box")
+        await g1.keyboard.type("What is the capital of France?")
+        ok = await press_until_sent(g1, 3)
+        check("a message with nothing to mask goes out", ok and (await sent())[2] == "What is the capital of France?", str(await sent()))
+
+        await g1.click("#box")
+        await g1.keyboard.type(LEAKY)
+        await g1.click("#go")
+        await g1.wait_for_selector(card_h4("Stopped before sending"), timeout=60000)
+        check("clicking Send is stopped too", len(await sent()) == 3, str(await sent()))
+        await g1.get_by_role("button", name="Cancel").click()
+        check("Cancel closes the panel and keeps the text", await g1.locator("[data-controlwright-redact] >> .card").count() == 0 and await g1.evaluate("document.getElementById('box').value") == LEAKY)
+
+        await g1.click("#box")
+        await g1.keyboard.press("Control+A")
+        await g1.keyboard.type("Thanks, that is all.")
+        await g1.click("#go")
+        ok = await poll(lambda: g1.evaluate("window.__sent.length >= 4"))
+        check("clicking Send on a clean message sends it once after the check", ok and (await sent())[3] == "Thanks, that is all." and len(await sent()) == 4, str(await sent()))
+
+        await g1.click("#q")
+        await g1.keyboard.type("Robert J. Hendricks 412-67-9034")
+        await g1.keyboard.press("Enter")
+        await asyncio.sleep(1)
+        check("a single line field such as a search box is never guarded", await g1.evaluate("window.__qsent.length") == 1)
+
+        # ProseMirror: the guard holds back the Enter that would split the paragraph
+        cl = await ctx.new_page()
+        await cl.goto("https://claude.ai/chat")
+        await cl.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        await cl.click(".ProseMirror")
+        await cl.keyboard.type(LEAKY)
+        await cl.keyboard.press("Enter")
+        await cl.wait_for_selector(card_h4("Stopped before sending"), timeout=60000)
+        check("in a rich editor the stopped Enter makes no new paragraph", len(await cl.evaluate("window.__paras()")) == 1)
+        await cl.get_by_role("button", name="Mask now").click()
+        await masked(cl)
+        for _ in range(6):
+            await cl.keyboard.press("Enter")
+            if await poll(lambda: cl.evaluate("window.__paras().length >= 2"), tries=15, delay=200): break
+        check("after masking, Enter reaches the rich editor again", len(await cl.evaluate("window.__paras()")) >= 2)
+
+        # switching the guard off lets everything through at once
+        await pop.bring_to_front()
+        await pop.uncheck("#sendGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === false)"))
+        await asyncio.sleep(0.5)
+        await g1.bring_to_front()
+        await g1.click("#box")
+        await g1.keyboard.type(LEAKY)
+        await g1.keyboard.press("Enter")
+        went = await poll(lambda: g1.evaluate("window.__sent.length >= 5"), tries=25)
+        check("with the guard switched off a message goes straight out", went and (await sent())[4] == LEAKY and await g1.locator("[data-controlwright-redact] >> .card").count() == 0, str(await sent()))
+        await pop.check("#sendGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === true)"))
 
         # ---- locking the client list
         await pop.bring_to_front()

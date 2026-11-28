@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeCounts, domText, findPrompt, lastReply, readText, sameText, writeText } from '../src/extension/dom.js';
+import { describeCounts, domText, findPrompt, findSendButton, isSendButton, lastReply, readText, sameText, sendButtonsNear, writeText } from '../src/extension/dom.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -157,5 +157,56 @@ describe('describeCounts', () => {
   it('skips zeros and handles an empty result', () => {
     expect(describeCounts({ NAME: 0 })).toBe('');
     expect(describeCounts({})).toBe('');
+  });
+});
+
+describe('send buttons', () => {
+  const btn = (attrs: string, text = ''): HTMLElement => {
+    const d = html(`<button ${attrs}>${text}</button>`);
+    return d.firstElementChild as HTMLElement;
+  };
+  const place = (el: HTMLElement): void => {
+    el.getBoundingClientRect = () => ({ top: 0, bottom: 32, left: 0, right: 32, width: 32, height: 32, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+  };
+
+  it('recognizes the labels the chat sites use', () => {
+    expect(isSendButton(btn('aria-label="Send message"'))).toBe(true);
+    expect(isSendButton(btn('aria-label="Send prompt" data-testid="send-button"'))).toBe(true);
+    expect(isSendButton(btn('aria-label="Submit"'))).toBe(true);
+    expect(isSendButton(btn('data-testid="composer-submit-button"'))).toBe(true);
+    expect(isSendButton(btn('', 'Send'))).toBe(true);
+  });
+
+  it('leaves other buttons alone', () => {
+    expect(isSendButton(btn('aria-label="Stop generating"'))).toBe(false);
+    expect(isSendButton(btn('aria-label="Attach file"'))).toBe(false);
+    expect(isSendButton(btn('aria-label="Start voice mode"'))).toBe(false);
+    expect(isSendButton(btn('aria-label="Send voice message"'))).toBe(false);
+    expect(isSendButton(btn('aria-label="Copy"'))).toBe(false);
+    expect(isSendButton(btn('', 'Resend this long message to everyone on the list'))).toBe(false);
+    expect(isSendButton(document.createElement('div'))).toBe(false);
+  });
+
+  it('finds the buttons that belong to this box and not one elsewhere', () => {
+    const d = html('<form id="composer"><textarea></textarea><button id="mine" aria-label="Send message"></button></form><div><button id="other" aria-label="Send feedback"></button></div>');
+    const box = d.querySelector('textarea')!;
+    expect(sendButtonsNear(box).map((b) => b.id)).toEqual(['mine']);
+  });
+
+  it('finds nothing when no button is near', () => {
+    const d = html('<textarea></textarea>');
+    expect(sendButtonsNear(d.querySelector('textarea')!)).toEqual([]);
+  });
+
+  it('only offers a button that can be pressed now', () => {
+    const d = html('<div><textarea></textarea><button id="b" aria-label="Send message" disabled></button></div>');
+    const box = d.querySelector('textarea')!;
+    const b = d.querySelector('button') as HTMLButtonElement;
+    place(b);
+    expect(findSendButton(box)).toBeNull();
+    b.disabled = false;
+    expect(findSendButton(box)).toBe(b);
+    b.setAttribute('aria-disabled', 'true');
+    expect(findSendButton(box)).toBeNull();
   });
 });

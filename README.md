@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: 0.8.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
+Status: 0.9.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
@@ -52,12 +52,15 @@ How it is used:
 * Type your prompt as usual, then press **Alt+Shift+S** (or the Mask button on the small bar at the bottom right of the page). The box is rewritten with tokens such as `[NAME_1]`, and a panel says what was masked, lists words that look like personal data but were not masked (each with a Mask it button), and offers Undo.
 * Send the prompt. When the reply comes back, press **Alt+Shift+R** (or Restore). The panel shows the reply with the real values put back. Select part of the reply first to restore only that part. The page itself is never edited, so the AI site never sees a real value.
 * The toolbar popup holds the client list (saved encrypted with a passphrase you choose, and locked again when the browser closes), the settings, a Forget all tokens button and the license key.
+* **Send guard.** While you type, the extension quietly checks the prompt box. If personal data is still visible, the bar shows how many items are unmasked. Pressing Enter or the site's Send button then stops, and a panel lists what is still there with three choices: **Mask now** (masks the box and sends nothing, so you can read the result and press Enter yourself), **Send anyway** (sends the message as it is, once) and **Cancel**. A prompt with nothing to mask goes out as usual. A single line field such as a search box is never held back. Switch it off with the checkbox in the popup. If the check itself fails, the panel says so and the next Enter or Send goes through, so the guard never traps a message.
 * The same person gets the same token in every prompt for the rest of the browser session. The token map is held in memory only and is gone when the browser closes.
 * On a site that is not on the list, the popup's Use on this page button adds the bar for that tab only. The shortcuts also work there.
 
 The extension requests no site access beyond the nine sites above and the tab you ask it to use. Its pages are held to a policy that allows no network connection at all. See the privacy notes in `docs/ARCHITECTURE.md`.
 
-What is not built yet: sending is not blocked when you forget to mask, and the reply is shown in a panel instead of being rewritten in place. The page selectors for each AI site were written from how those sites are built and tested against editors of the same kind (ProseMirror, a plain editable box, a textarea) on stand in pages, not on the live sites, which change without notice. Check each site in your own browser before you rely on it, and report any site where Mask finds no box.
+What the send guard cannot promise: it catches Enter and clicks on a button that looks like a send button (its label says send or submit), and it was tested on stand in pages with editors of the same kinds as the real sites, not on the live sites. A site that sends through some other control, a mobile app, or a prompt sent by another extension is not covered. Text typed and sent within about half a second may be checked at the moment of sending, which takes a moment longer. The guard looks for personal data the same way Mask does, so anything Mask would miss, it misses too.
+
+What is not built yet: the reply is shown in a panel instead of being rewritten in place. The page selectors for each AI site were written from how those sites are built and tested against editors of the same kind (ProseMirror, a plain editable box, a textarea) on stand in pages, not on the live sites, which change without notice. Check each site in your own browser before you rely on it, and report any site where Mask finds no box or the guard does not stop a send.
 
 ## Command line, local server and container
 

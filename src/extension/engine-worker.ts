@@ -86,6 +86,10 @@ async function handle(req: WorkerRequest): Promise<EngineReply> {
         const items = r.spans.length;
         return { ok: true, text: r.text, counts: r.counts, items, leftovers: r.leftovers.map((l) => ({ text: l.text, reason: l.reason, severity: l.severity })), vault: session.vault.toJSON() };
       }
+      case 'check': {
+        const r = await session.check(req.text);
+        return { ok: true, items: r.items, counts: r.counts };
+      }
       case 'restore': {
         const r = session.restore(req.text);
         return { ok: true, text: r.text, replaced: r.replaced, unknown: r.unknown };

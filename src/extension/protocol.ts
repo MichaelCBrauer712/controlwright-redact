@@ -8,9 +8,11 @@ export interface ExtSettings {
   firstNamesAlone: boolean;
   /** Show the small Mask and Restore buttons on the page. */
   showButtons: boolean;
+  /** Stop Enter and the Send button while the prompt still holds personal data, and offer to mask it. */
+  sendGuard: boolean;
 }
 
-export const DEFAULT_SETTINGS: ExtSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, showButtons: true };
+export const DEFAULT_SETTINGS: ExtSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, showButtons: true, sendGuard: true };
 
 /** What a loaded team rules file adds besides the client list, which is stored sealed on its own. */
 export interface TeamExtras {
@@ -36,6 +38,8 @@ export const STORE = {
 export type EngineRequest =
   | { op: 'scrub'; text: string; rerun?: boolean; addTerm?: { text: string; type: EntityType } }
   | { op: 'restore'; text: string }
+  /** Look for personal data without masking anything or using up token numbers. */
+  | { op: 'check'; text: string }
   | { op: 'clear' }
   | { op: 'reload' }
   | { op: 'status' };

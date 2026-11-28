@@ -1,5 +1,5 @@
 import type { EntityType } from '../core/types.js';
-import { describeCounts, findPrompt, lastReply, readText, writeText, type Editable } from './dom.js';
+import { describeCounts, findPrompt, findSendButton, isSendButton, lastReply, readText, sendButtonsNear, writeText, type Editable } from './dom.js';
 import { DEFAULT_SETTINGS, STORE, type EngineReply, type EngineRequest, type ExtSettings, type Wire } from './protocol.js';
 
 declare const __EXT_TEST__: boolean | undefined;
@@ -37,6 +37,8 @@ function main(): void {
     .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
     .chip{display:inline-flex;gap:6px;align-items:center;background:#fff3cd;border:1px solid #f0d78a;border-radius:6px;padding:2px 4px 2px 8px;margin:2px 4px 2px 0}
     .chip button{padding:1px 8px;font-size:12px}
+    .warn{display:none;background:#e63946;color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}
+    .warn.on{display:inline}
     .bad{color:#9b1c1c}
     .muted{color:#555;font-size:12px}
     pre{white-space:pre-wrap;word-break:break-word;background:#f5f5f5;border-radius:6px;padding:8px;margin:6px 0;max-height:34vh;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -67,7 +69,8 @@ function main(): void {
   const btn = (label: string, onclick: () => void, cls = ''): HTMLButtonElement =>
     el('button', { type: 'button', class: cls, onmousedown: (e: Event) => e.preventDefault(), onclick }, label);
 
-  const bar = el('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Controlwright Redact' }, el('b', { text: 'Redact' }), btn('Mask', () => void maskPrompt()), btn('Restore', () => void restoreReply(), 'sec'), btn('×', () => (bar.style.display = 'none'), 'ghost'));
+  const warn = el('span', { class: 'warn', role: 'status' });
+  const bar = el('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Controlwright Redact' }, el('b', { text: 'Redact' }), warn, btn('Mask', () => void maskPrompt()), btn('Restore', () => void restoreReply(), 'sec'), btn('×', () => (bar.style.display = 'none'), 'ghost'));
   bar.querySelector('button.ghost')!.setAttribute('aria-label', 'Hide until this page is reloaded');
   let card: HTMLElement | null = null;
   const closeCard = (): void => {
@@ -85,8 +88,18 @@ function main(): void {
   root.append(bar);
   document.documentElement.append(host);
 
+  // Send guard state. Verdicts are kept by the text with whitespace removed, so a re-wrapped box still matches.
+  type Verdict = { key: string; state: 'clean' | 'found' | 'error' | 'waived'; items: number; counts: Partial<Record<EntityType, number>>; message?: string };
+  let guardOn = DEFAULT_SETTINGS.sendGuard;
+  const verdicts = new Map<string, Verdict>();
+  const pending = new Map<string, Promise<Verdict>>();
+
   const applySettings = (s: Partial<ExtSettings> | undefined): void => {
     bar.style.display = (s?.showButtons ?? DEFAULT_SETTINGS.showButtons) ? '' : 'none';
+    guardOn = s?.sendGuard ?? DEFAULT_SETTINGS.sendGuard;
+    // Any change of settings can change what counts as personal data, so earlier answers are dropped.
+    verdicts.clear();
+    warn.classList.remove('on');
   };
   void chrome.storage.local.get(STORE.settings).then((r) => applySettings(r[STORE.settings] as Partial<ExtSettings> | undefined));
   chrome.storage.onChanged.addListener((ch, area) => {
@@ -104,6 +117,8 @@ function main(): void {
 
   let original: { box: Editable; text: string } | null = null;
   let busy = false;
+  /** Set when Mask now was pressed on the send guard's card, so the result card says what to do next. */
+  let afterGuard = false;
 
   async function copy(text: string): Promise<void> {
     try {
@@ -145,7 +160,10 @@ function main(): void {
     showCard(el('h4', { text: 'Masking…' }), el('p', { class: 'muted', text: text.length > 1500 ? 'Longer text takes a few seconds with the name model.' : 'This stays in your browser.' }));
     const r = await engine({ op: 'scrub', text, rerun: !!again, addTerm: again?.addTerm });
     busy = false;
-    if (!r.ok) return showError(r.error);
+    if (!r.ok) {
+      afterGuard = false;
+      return showError(r.error);
+    }
     const masked = r.text ?? text;
     if (!again) original = { box, text };
     const wrote = await writeText(box, masked);
@@ -162,6 +180,8 @@ function main(): void {
       el('h4', { text: r.items ? `Masked ${r.items} item${r.items === 1 ? '' : 's'}` : 'Nothing found to mask' }),
       el('p', { text: summary || 'No names, numbers or addresses were recognized. Read your text before you send it.' }),
     ];
+    if (afterGuard) kids.push(el('p', { class: 'muted', text: 'Read it, then press Enter or Send.' }));
+    afterGuard = false;
     const left = leftoverChips(box, text, r.leftovers ?? []);
     if (left) kids.push(left);
     kids.push(
@@ -218,6 +238,192 @@ function main(): void {
     if (card && out.parentElement === card) out.replaceChildren(view);
     else showCard(view);
   }
+
+  // ---- Send guard: stop Enter and the Send button while the prompt still holds personal data.
+  const MAX_PASSIVE = 2000;
+  let passiveTimer: number | undefined;
+  let gating = false;
+  let letClick = false;
+  const keyOf = (t: string): string => t.replace(/\s+/g, '');
+  const remember = (v: Verdict): void => {
+    verdicts.delete(v.key);
+    verdicts.set(v.key, v);
+    if (verdicts.size > 8) verdicts.delete(verdicts.keys().next().value as string);
+  };
+
+  /** The prompt box, but only a multi line one: a single line field (a search box, a rename field) is never guarded. */
+  function guardedBox(target?: EventTarget | null): Editable | null {
+    const box = findPrompt(document, host);
+    if (!box || box instanceof HTMLInputElement) return null;
+    if (target && !(box === target || (target instanceof Node && box.contains(target)))) return null;
+    return box;
+  }
+
+  function verdictFor(text: string): Promise<Verdict> {
+    const key = keyOf(text);
+    const known = verdicts.get(key);
+    if (known) return Promise.resolve(known);
+    let p = pending.get(key);
+    if (!p) {
+      p = engine({ op: 'check', text }).then((r) => {
+        const v: Verdict = r.ok
+          ? { key, state: (r.items ?? 0) > 0 ? 'found' : 'clean', items: r.items ?? 0, counts: r.counts ?? {} }
+          : { key, state: 'error', items: 0, counts: {}, message: r.error };
+        pending.delete(key);
+        remember(v);
+        return v;
+      });
+      pending.set(key, p);
+    }
+    return p;
+  }
+
+  function updateBadge(): void {
+    const box = guardOn ? guardedBox() : null;
+    const text = box ? readText(box) : '';
+    const v = text.trim() ? verdicts.get(keyOf(text)) : undefined;
+    if (v?.state === 'found') {
+      warn.textContent = `${v.items} unmasked`;
+      warn.title = `Still visible in this prompt: ${describeCounts(v.counts)}`;
+      warn.classList.add('on');
+    } else warn.classList.remove('on');
+  }
+
+  /** Looks at the box a moment after typing stops, so that Enter usually finds an answer waiting. Long text is only checked when Enter is pressed. */
+  function schedulePassive(): void {
+    window.clearTimeout(passiveTimer);
+    passiveTimer = window.setTimeout(() => {
+      const box = guardedBox();
+      const text = box ? readText(box) : '';
+      if (!box || !text.trim() || text.length > MAX_PASSIVE) return updateBadge();
+      void verdictFor(text).then(updateBadge);
+    }, 500);
+  }
+
+  /** Presses the send button for the person, after they chose to send. Never used for a plain Enter, because on some sites Enter only starts a new line. */
+  function release(box: Editable, button?: HTMLElement): boolean {
+    const b = button && button.isConnected ? button : findSendButton(box);
+    if (!b) return false;
+    letClick = true;
+    try {
+      b.click();
+    } finally {
+      letClick = false;
+    }
+    return true;
+  }
+
+  /** "Send anyway" covers this one send only. The same text typed again later is checked again. */
+  function spend(key: string): void {
+    if (verdicts.get(key)?.state === 'waived') verdicts.delete(key);
+  }
+
+  function sendAnyway(box: Editable, key: string, button?: HTMLElement): void {
+    remember({ key, state: 'waived', items: 0, counts: {} });
+    updateBadge();
+    if (release(box, button)) {
+      spend(key);
+      return closeCard();
+    }
+    showCard(el('h4', { text: 'This message will go as it is' }), el('p', { text: 'Press Enter or Send.' }), el('div', { class: 'row' }, closeBtn()));
+  }
+
+  function maskNow(): void {
+    afterGuard = true;
+    void maskPrompt();
+  }
+
+  async function gate(box: Editable, via: 'key' | 'click', button?: HTMLElement): Promise<void> {
+    if (gating) return;
+    gating = true;
+    try {
+      const text = readText(box);
+      const key = keyOf(text);
+      let v = verdicts.get(key);
+      if (!v) {
+        showCard(el('h4', { text: 'Checking before it is sent…' }), el('p', { class: 'muted', text: text.length > 1500 ? 'Longer text takes a few seconds with the name model. This stays in your browser.' : 'This stays in your browser.' }));
+        v = await verdictFor(text);
+        if (keyOf(readText(box)) !== key) return closeCard(); // the text changed while it was being checked
+        updateBadge();
+      }
+      if (v.state === 'clean' || v.state === 'waived') {
+        if (via === 'click' && release(box, button)) {
+          spend(key);
+          return closeCard();
+        }
+        const c = showCard(el('h4', { text: 'Nothing to mask' }), el('p', { text: 'No personal data was found. Press Enter or Send.' }), el('div', { class: 'row' }, closeBtn()));
+        window.setTimeout(() => {
+          if (card === c) closeCard();
+        }, 4000);
+        return;
+      }
+      if (v.state === 'error') {
+        // Never trap the person: say it could not be checked, then let the next try through.
+        remember({ key, state: 'waived', items: 0, counts: {} });
+        return void showCard(
+          el('h4', { class: 'bad', text: 'This prompt could not be checked' }),
+          el('p', { text: v.message ?? 'The engine did not answer.' }),
+          el('p', { class: 'muted', text: 'It will go out as it is the next time you press Enter or Send. Press Mask first if you want it masked.' }),
+          el('div', { class: 'row' }, btn('Mask now', maskNow), closeBtn()),
+        );
+      }
+      showCard(
+        el('h4', { class: 'bad', text: 'Stopped before sending' }),
+        el('p', { text: `This prompt still has ${v.items} item${v.items === 1 ? '' : 's'} of personal data: ${describeCounts(v.counts)}.` }),
+        el('div', { class: 'row' }, btn('Mask now', maskNow), btn('Send anyway', () => sendAnyway(box, key, button), 'sec'), btn('Cancel', closeCard, 'sec')),
+      );
+    } finally {
+      gating = false;
+    }
+  }
+
+  document.addEventListener(
+    'input',
+    (e) => {
+      const t = e.target;
+      if (!guardOn || !(t instanceof HTMLElement) || t === host) return;
+      if (t instanceof HTMLTextAreaElement || t.isContentEditable) schedulePassive();
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!guardOn || e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing || !e.isTrusted) return;
+      const box = guardedBox(e.target);
+      if (!box) return;
+      const text = readText(box);
+      if (!text.trim()) return;
+      const key = keyOf(text);
+      const v = verdicts.get(key);
+      if (v && (v.state === 'clean' || v.state === 'waived')) return spend(key);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      void gate(box, 'key');
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!guardOn || letClick || !e.isTrusted || !(e.target instanceof Element) || e.target === host) return;
+      const b = e.target.closest('button,[role="button"],input[type="submit"]');
+      if (!b || !isSendButton(b)) return;
+      const box = guardedBox();
+      if (!box || !sendButtonsNear(box).includes(b as HTMLElement)) return;
+      const text = readText(box);
+      if (!text.trim()) return;
+      const key = keyOf(text);
+      const v = verdicts.get(key);
+      if (v && (v.state === 'clean' || v.state === 'waived')) return spend(key);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      void gate(box, 'click', b as HTMLElement);
+    },
+    true,
+  );
 
   chrome.runtime.onMessage.addListener((msg: Wire<never>) => {
     if (msg?.cw !== 'command') return;

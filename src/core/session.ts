@@ -1,5 +1,6 @@
 import { maskTable, planTable, type TablePlan, type TableReport } from './columns.js';
 import { parseCsv, stringifyCsv } from './csv.js';
+import { detect } from './detect.js';
 import { maskText, type Overrides } from './mask.js';
 import { residualCheck, type Leftover } from './residual.js';
 import { Roster } from './roster.js';
@@ -90,6 +91,18 @@ export class Session {
       nameLabels: prof.nameLabels,
       columnRules: [...rest.columnRules, ...prof.columns],
     };
+  }
+
+  /**
+   * Finds what would be masked without masking it. The vault is not touched, so no token number is used up and
+   * nothing changes in the session. This is what the browser extension uses to warn before a prompt is sent.
+   */
+  async check(text: string): Promise<{ items: number; counts: Partial<Record<EntityType, number>> }> {
+    if (text.length > this.license.limits.maxChars) this.deny('maxChars');
+    const spans = await detect(text, this.options());
+    const counts: Partial<Record<EntityType, number>> = {};
+    for (const sp of spans) counts[sp.type] = (counts[sp.type] ?? 0) + 1;
+    return { items: spans.length, counts };
   }
 
   async scrubText(text: string, overrides: Overrides = {}): Promise<MaskResult & { leftovers: Leftover[] }> {

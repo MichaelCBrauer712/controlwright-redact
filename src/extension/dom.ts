@@ -153,6 +153,33 @@ export async function writeText(el: Editable, text: string): Promise<boolean> {
   return sameText(readText(el), text);
 }
 
+const SEND_WORDS = /(?:^|[\s_-])(?:send|submit)(?:$|[\s_-])/i;
+const NOT_SEND = /stop|cancel|attach|upload|voice|dictat|record|\bmic\b|image|file|web search/i;
+const BUTTONS = 'button,[role="button"],input[type="submit"]';
+
+/** Whether this looks like the button that sends the prompt, judged by its label the way a screen reader would read it. */
+export function isSendButton(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || !el.matches(BUTTONS)) return false;
+  const text = (el.textContent ?? '').trim();
+  const label = [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('data-testid'), el.getAttribute('value'), text.length <= 24 ? text : ''].filter(Boolean).join(' ');
+  return SEND_WORDS.test(label) && !NOT_SEND.test(label);
+}
+
+/** The send buttons that belong to this prompt box: the first group found when walking up from the box a few levels. */
+export function sendButtonsNear(box: Element): HTMLElement[] {
+  let cur: Element | null = box;
+  for (let i = 0; i < 8 && cur; i++, cur = cur.parentElement) {
+    const found = Array.from(cur.querySelectorAll(BUTTONS)).filter((b): b is HTMLElement => isSendButton(b));
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/** A send button that can be pressed right now. */
+export function findSendButton(box: Element): HTMLElement | null {
+  return sendButtonsNear(box).find((b) => !(b as HTMLButtonElement).disabled && b.getAttribute('aria-disabled') !== 'true' && visible(b)) ?? null;
+}
+
 /** The last reply on the page, for the restore action when nothing is selected. */
 export function lastReply(doc: Document = document): string {
   for (const sel of REPLY_SELECTORS) {

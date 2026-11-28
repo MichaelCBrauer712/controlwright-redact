@@ -8,3 +8,4 @@ export { residualCheck, type Leftover } from './residual.js';
 export { parseCsv, stringifyCsv } from './csv.js';
 export { planTable, maskTable, classifyHeader, detectHeaderRow, type TablePlan, type ColumnPlan, type TableReport, type ColumnAction } from './columns.js';
 export { planXlsx, maskXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
+export { maskDocx, type DocxReport, type DocxResult } from './docx.js';

@@ -145,3 +145,4 @@ mark.lo { box-shadow: inset 0 -2px 0 var(--warn); }
 .plan select { width: 100%; max-width: 12rem; }
 .note { border-left: 4px solid var(--warn); padding: 0.3rem 0.7rem; margin: 0.4rem 0; background: var(--bg); }
 footer { max-width: 74rem; margin: 0 auto; padding: 0 1.25rem 2rem; color: var(--muted); font-size: 0.85rem; }
+.docpreview{white-space:pre-wrap;word-break:break-word;max-height:18rem;overflow:auto;padding:.6rem;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.9rem}

@@ -33,7 +33,9 @@ How the model and the rules combine (`detect.ts`):
 
 * The model only labels full names. Client first names and surnames on their own still come from the roster.
 * A model span for someone on the client list takes that person's identity, so "robert j. smith" and "Robert J. Smith" share one token.
-* Rules marked `weak` (two capitalised words after a word like "to", a common first name plus a capitalised word) lose 0.2 confidence when the model does not agree. Standard mode drops them. Strict mode keeps them. That removes false masks such as "Internal Revenue Service" after "allocation to".
+* Rules marked `weak` that guess from the words around them (two capitalised words after a word like "to") lose 0.2 confidence when the model does not agree. Standard mode drops them. Strict mode keeps them. That removes false masks such as "Internal Revenue Service" after "allocation to". The gazetteer rule (a common first name plus a capitalised word) keeps its score without the model's agreement, because the model misses plain sentences such as "Robert Hendricks asked about the rollover". Firms named after people go in `DEFAULT_ALLOWLIST` instead.
+* Value memory (`valueMemory` in `detect.ts`): an account, tax ID, phone or similar value found by a pattern or the client list is masked everywhere else it appears in the same text, even with no label beside it (a bare number in a table cell).
+
 * Name columns in tables skip the model, because the column plan masks them whole. Columns marked as IDs only skip it too.
 * Detectors flagged `guessesNames` are skipped when name guessing is off.
 * Name memory (`nameMemory` in `detect.ts`): once the model or a context rule finds "Tom Nguyen", a later "Tom" or "Nguyen" in the same text is the same person and shares the token. A name found by a strong cue ("Dear Mr. Okafor", "her mother Thuy") is remembered the same way. Hits next to a firm word ("Cook Wealth Partners") or inside an allowlisted firm are left alone.
@@ -52,7 +54,13 @@ Tokens are typed and numbered per entity, with `_FIRST` and `_LAST` forms for pa
 
 ## The single file build (`scripts/build.ts`)
 
-esbuild bundles the app and ExcelJS into one script, inlined into the HTML. The build computes SHA-256 hashes of the inline script and style and writes them into the page's policy:
+### Word and PDF (`docx.ts`, `pdf/extract.ts`)
+
+`maskDocx` opens the package with JSZip and scans each part with a small tag scanner (no DOM, so it behaves the same in the page and in Node). Text nodes (`w:t`, `w:delText`, `a:t`) are grouped by paragraph, the paragraphs are joined into one text so the detector sees context and names split over runs, and each mask is written back into the original runs so the formatting stays. Field codes, `customXml`, link targets in the relationship parts, comment and revision authors and the core, app and custom properties are handled separately. The thumbnail is removed. Pictures, charts and embedded objects are listed as warnings because their contents are not read. A test unzips the output and searches every part for the originals.
+
+`extractPdf` uses pdf.js (Apache-2.0) with its worker run on the main thread, because the page's policy forbids workers. It reads the text layer only. Pages with no text are returned in `emptyPages` so scans are never skipped silently. The result is text, which then goes through the normal text path. A redacted PDF (black boxes over the original) is not built, and OCR is not built.
+
+esbuild bundles the app, ExcelJS, JSZip and pdf.js into one script, inlined into the HTML. The build computes SHA-256 hashes of the inline script and style and writes them into the page's policy:
 
 ```
 default-src 'none'; script-src 'sha256-...'; style-src 'sha256-...'; img-src data:;
@@ -90,6 +98,8 @@ Done: speed (worker pool), local service and command line, single tenant contain
 ## Known limits
 
 * The name model finds full names only. A client first name or surname that stands alone in lowercase text, with no client list loaded, is missed. Very unusual names and names with a middle initial that the model has not seen can also be missed, which is what the review screen is for.
+* Word pictures, charts and embedded objects, and scanned PDF pages, are not read. The tool reports them.
+* A PDF comes back as masked text, not as a PDF. Table layout in a PDF turns into lines of text, so column headers can end up far from their values.
 * Long documents are slow with the model on (about four milliseconds per word piece on a slow machine).
 * A surname shared with a firm name is ambiguous. Use the never hide list.
 * Restored text uses the first spelling seen for each token.

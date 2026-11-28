@@ -2,6 +2,7 @@ import { Session, Vault, parseCsv, type ColumnAction, type EntityType, type Over
 import { NameModel } from '../model/index.js';
 import modelBytes from '../../models/name-model/name-model.cwnm';
 import { ENFORCED, stateFor } from '../license/config.js';
+import { describeLimit, PLAN_LIMITS } from '../license/license.js';
 
 declare const __VERSION__: string;
 
@@ -53,6 +54,8 @@ async function applyLicense(key: string, save: boolean): Promise<void> {
   }
 }
 if (ENFORCED) {
+  // Start as the demo until the saved key has been checked, so nothing runs unlicensed in that moment.
+  session.license = { status: 'demo', plan: 'demo', limits: PLAN_LIMITS.demo, message: 'Checking the license…' };
   $('licenseBox').classList.remove('hidden');
   const saved = savedLicense();
   ($('licenseKey') as HTMLTextAreaElement).value = saved;
@@ -199,7 +202,8 @@ $('settingsApply').addEventListener('click', applySettings);
 /* ---------- scrub: text ---------- */
 type FileDoc =
   | { kind: 'csv'; name: string; text: string; plan: TablePlan; rows: string[][] }
-  | { kind: 'xlsx'; name: string; data: Uint8Array; plans: SheetPlan[] };
+  | { kind: 'xlsx'; name: string; data: Uint8Array; plans: SheetPlan[] }
+  | { kind: 'docx'; name: string; data: Uint8Array };
 
 let fileDoc: FileDoc | null = null;
 let lastText: string | null = null;
@@ -374,6 +378,34 @@ $('fileInput').addEventListener('change', async (e) => {
       fileDoc = { kind: 'xlsx', name: f.name, data, plans };
       input.value = `[${f.name} is loaded. Check the column choices below, then press Scrub.]`;
       input.readOnly = true;
+    } else if (lower.endsWith('.docx')) {
+      session.checkpoint();
+      session.manualTerms = [];
+      if (!session.license.limits.docx) throw new Error(describeLimit('docx', session.license));
+      fileDoc = { kind: 'docx', name: f.name, data: new Uint8Array(await f.arrayBuffer()) };
+      input.value = `[${f.name} is loaded. Press Scrub. Text in the body, headers, footers, notes and comments is masked and the formatting is kept.]`;
+      input.readOnly = true;
+      $('textResult').classList.add('hidden');
+      lastText = null;
+      renderPlans();
+      setStatus('status', 'Loaded. Press Scrub.', 'ok');
+      return;
+    } else if (lower.endsWith('.pdf')) {
+      const pdf = await session.readPdf(new Uint8Array(await f.arrayBuffer()));
+      fileDoc = null;
+      input.readOnly = false;
+      $('tableResult').classList.add('hidden');
+      $('textResult').classList.add('hidden');
+      lastText = null;
+      if (!pdf.text.trim()) {
+        input.value = '';
+        setStatus('status', 'No text was found in this PDF. It is probably a scan, and reading scanned pages is not available yet.', 'bad');
+        return;
+      }
+      input.value = pdf.text;
+      const skipped = pdf.emptyPages.length ? ` Page${pdf.emptyPages.length === 1 ? '' : 's'} ${pdf.emptyPages.join(', ')} had no text and ${pdf.emptyPages.length === 1 ? 'was' : 'were'} skipped. Scanned pages are not read yet.` : '';
+      setStatus('status', `Read ${pdf.pages} page${pdf.pages === 1 ? '' : 's'}. The text is below. Press Scrub.${skipped}`, pdf.emptyPages.length ? 'warn' : 'ok');
+      return;
     } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
       session.checkpoint();
       session.manualTerms = [];
@@ -445,7 +477,7 @@ function renderPlans(): void {
   if (!fileDoc) return;
   host.append(el('h3', { text: fileDoc.name }));
   if (fileDoc.kind === 'csv') host.append(planEditor('', fileDoc.plan));
-  else for (const sp of fileDoc.plans) host.append(planEditor(`Sheet: ${sp.name}`, sp.plan));
+  else if (fileDoc.kind === 'xlsx') for (const sp of fileDoc.plans) host.append(planEditor(`Sheet: ${sp.name}`, sp.plan));
   host.append(el('div', { id: 'tableOut' }));
 }
 
@@ -460,6 +492,23 @@ async function runFile(): Promise<void> {
       const r = await session.scrubCsv(fileDoc.text, fileDoc.plan);
       if (my !== runToken) return;
       out.replaceChildren(summaryChips(r.report.cellsChanged, r.report.counts), ...notes(r.report.notes), previewTable(r.text), downloadRow(`${baseName(fileDoc.name)}.masked.csv`, r.text, 'text/csv'), el('div', { id: 'fileLeft', class: 'leftovers hidden' }));
+      renderLeftovers($('fileLeft'), r.leftovers, (t, type) => {
+        session.manualTerms.push({ text: t, type });
+        void runFile();
+      });
+    } else if (fileDoc.kind === 'docx') {
+      const r = await session.scrubDocx(fileDoc.data);
+      if (my !== runToken) return;
+      const pre = el('pre', { class: 'docpreview', text: r.preview.length > 6000 ? r.preview.slice(0, 6000) + '\n…' : r.preview });
+      out.replaceChildren(
+        summaryChips(r.report.items, r.report.counts, 'items masked'),
+        ...notes(r.report.warnings),
+        el('p', { class: 'muted small', text: 'Author names, document properties and the thumbnail were removed as well. Formatting is kept. Open the file and read it before you share it.' }),
+        el('h3', { text: 'Preview of the masked text' }),
+        pre,
+        downloadRow(`${baseName(fileDoc.name)}.masked.docx`, r.buffer, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        el('div', { id: 'fileLeft', class: 'leftovers hidden' }),
+      );
       renderLeftovers($('fileLeft'), r.leftovers, (t, type) => {
         session.manualTerms.push({ text: t, type });
         void runFile();
@@ -482,8 +531,8 @@ async function runFile(): Promise<void> {
   }
 }
 
-function summaryChips(changed: number, counts: Partial<Record<EntityType, number>>): HTMLElement {
-  const d = el('div', { class: 'counts' }, el('span', { class: 'chip ok', text: `${changed} cells changed` }));
+function summaryChips(changed: number, counts: Partial<Record<EntityType, number>>, what = 'cells changed'): HTMLElement {
+  const d = el('div', { class: 'counts' }, el('span', { class: 'chip ok', text: `${changed} ${what}` }));
   for (const [t, n] of Object.entries(counts)) d.append(el('span', { class: 'chip', text: `${TYPE_LABEL[t] ?? t}: ${n}` }));
   return d;
 }

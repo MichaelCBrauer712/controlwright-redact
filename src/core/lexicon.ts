@@ -187,6 +187,8 @@ export const DEFAULT_ALLOWLIST: string[] = [
   'kayne anderson', 'hennessy funds', 'dreyfus', 'federated hermes', 'thornburg', 'putnam', 'calamos', 'artisan partners', 'harris associates',
   'morningstar', 'moody\'s', 'standard & poor\'s', 'dow jones', 'thomson reuters', 'robert half', 'jackson hewitt', 'h&r block', 'charles river',
   'fisher investments', 'edelman financial', 'hilliard lyons', 'schwab intelligent portfolios', 'vanguard total stock market',
+  // Accounting, law and banking firms named after people.
+  'grant thornton', 'thomas weisel', 'robert baird', 'alex brown', 'alex. brown', 'chase manhattan', 'stanley black & decker', 'stanley black and decker', 'morgan lewis', 'carter ledyard', 'baker tilly', 'sterne agee',
 ];
 
 const TITLE_WORDS = set('mr mrs ms mx miss dr prof professor judge rev reverend atty attorney sen senator rep representative hon honorable sir madam');

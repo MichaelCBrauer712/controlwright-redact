@@ -27,6 +27,9 @@ export interface Limits {
   /** Largest client list, in lines. */
   maxRoster: number;
   xlsx: boolean;
+  docx: boolean;
+  /** Largest PDF, in pages. */
+  pdfPages: number;
   /** May run the local server and the REST API. */
   server: boolean;
   /** May run the container build for a firm's own cloud account. */
@@ -39,10 +42,10 @@ const OPEN = Number.POSITIVE_INFINITY;
  * What each plan may do. These numbers are placeholders until the pricing is decided. Change them here and nowhere else.
  */
 export const PLAN_LIMITS: Record<Plan, Limits> = {
-  demo: { maxChars: 4000, maxRows: 50, maxRoster: 25, xlsx: false, server: false, container: false },
-  solo: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, server: false, container: false },
-  firm: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, server: true, container: false },
-  container: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, server: true, container: true },
+  demo: { maxChars: 4000, maxRows: 50, maxRoster: 25, xlsx: false, docx: false, pdfPages: 3, server: false, container: false },
+  solo: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, docx: true, pdfPages: OPEN, server: false, container: false },
+  firm: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, docx: true, pdfPages: OPEN, server: true, container: false },
+  container: { maxChars: OPEN, maxRows: OPEN, maxRoster: OPEN, xlsx: true, docx: true, pdfPages: OPEN, server: true, container: true },
 };
 
 export const UNLIMITED: Limits = PLAN_LIMITS.container;
@@ -159,6 +162,10 @@ export function describeLimit(limit: keyof Limits, s: LicenseState): string {
       return `${why} Client lists longer than ${s.limits.maxRoster.toLocaleString('en-US')} lines need a license.`;
     case 'xlsx':
       return `${why} Excel files need a license.`;
+    case 'docx':
+      return `${why} Word files need a license.`;
+    case 'pdfPages':
+      return `${why} PDFs longer than ${s.limits.pdfPages} pages need a license.`;
     case 'server':
       return 'The local server and API need a Firm or Container license.';
     case 'container':

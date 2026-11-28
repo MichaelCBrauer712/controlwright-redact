@@ -210,9 +210,9 @@ Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data ce
 
 Same as B with the name model added.
 
-Overall: **88.4% fully masked**, 2.3% partly masked, 9.3% missed (2218 items).
+Overall: **88.5% fully masked**, 2.3% partly masked, 9.2% missed (2218 items).
 
-Precision: 100.0% of 1920 masks landed on real personal data. 0 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 100.0% of 1919 masks landed on real personal data. 0 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -224,7 +224,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | ADDRESS | 186 | 100.0% | 0.0% | 0.0% |
 | DOB | 93 | 100.0% | 0.0% | 0.0% |
 | EMAIL | 27 | 100.0% | 0.0% | 0.0% |
-| NAME | 1482 | 83.1% | 3.5% | 13.4% |
+| NAME | 1482 | 83.3% | 3.4% | 13.3% |
 | PHONE | 54 | 100.0% | 0.0% | 0.0% |
 | SSN | 20 | 100.0% | 0.0% | 0.0% |
 | TRUST | 5 | 100.0% | 0.0% | 0.0% |
@@ -233,15 +233,15 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| easy | 1078 | 99.2% | 0.1% | 0.7% |
+| easy | 1078 | 99.3% | 0.0% | 0.7% |
 | hard | 162 | 67.9% | 7.4% | 24.7% |
-| medium | 978 | 79.9% | 4.0% | 16.2% |
+| medium | 978 | 80.0% | 4.0% | 16.1% |
 
 ### By who
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| client | 858 | 71.0% | 6.1% | 23.0% |
+| client | 858 | 71.2% | 5.9% | 22.8% |
 | id | 731 | 98.9% | 0.0% | 1.1% |
 | third | 629 | 99.8% | 0.0% | 0.2% |
 
@@ -252,8 +252,8 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | chat | 183 | 84.2% | 0.0% | 15.8% |
 | email | 283 | 100.0% | 0.0% | 0.0% |
 | memo | 590 | 84.2% | 5.6% | 10.2% |
-| narrative | 635 | 89.0% | 0.2% | 10.9% |
-| notes | 527 | 87.5% | 3.4% | 9.1% |
+| narrative | 635 | 89.1% | 0.0% | 10.9% |
+| notes | 527 | 87.7% | 3.4% | 8.9% |
 
 ## F. Roster loaded, strict, name model on
 

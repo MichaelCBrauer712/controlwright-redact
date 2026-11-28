@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHttp } from '../src/server/http.js';
 import { RedactService } from '../src/server/service.js';
+import { makeDocx, makePdf, para, readParts, run } from './helpers/make-files.js';
 
 const bytes = new Uint8Array(readFileSync('models/name-model/name-model.cwnm'));
 const service = new RedactService({ modelBytes: bytes, threads: 0 });
@@ -68,6 +69,27 @@ describe('local server', () => {
     expect(r.status).toBe(200);
     expect(r.json.csv).not.toMatch(/412-67-9034/);
     expect(r.json.csv).toMatch(/1200/);
+  });
+
+  it('masks a Word file and a PDF sent as base64', async () => {
+    const id = (await call('POST', '/v1/sessions', {})).json.sessionId as string;
+    const docx = await makeDocx({ body: para(run('Email robert@hendricks-family.com about SSN 412-67-9034.')), header: para(run('Call 239-555-0148')) });
+    const d = await call('POST', `/v1/sessions/${id}/scrub-docx`, { docx: Buffer.from(docx).toString('base64') });
+    expect(d.status).toBe(200);
+    const parts = await readParts(new Uint8Array(Buffer.from(d.json.docx as string, 'base64')));
+    expect(Object.values(parts).join('')).not.toMatch(/hendricks-family|412-67-9034|239-555-0148/);
+    expect(d.json.report.items).toBeGreaterThanOrEqual(3);
+    const pdf = makePdf([['Reach Robert at robert@hendricks-family.com.', 'SSN 412-67-9034']]);
+    const p = await call('POST', `/v1/sessions/${id}/scrub-pdf`, { pdf: Buffer.from(pdf).toString('base64') });
+    expect(p.status).toBe(200);
+    expect(p.json.text).not.toMatch(/hendricks-family|412-67-9034/);
+    expect(p.json.pages).toBe(1);
+    // The same value gets the same token across both files in one session
+    expect(p.json.text).toContain((d.json.preview as string).match(/\[EMAIL_\d+\]/)![0]);
+    const bad = await call('POST', `/v1/sessions/${id}/scrub-pdf`, { pdf: Buffer.from('not a pdf at all').toString('base64') });
+    expect(bad.status).toBe(422);
+    expect(bad.json.code).toBe('damaged');
+    expect((await call('POST', `/v1/sessions/${id}/scrub-pdf`, { pdf: 7 })).status).toBe(400);
   });
 
   it('rejects bad input without echoing it', async () => {

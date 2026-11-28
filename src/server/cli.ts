@@ -14,7 +14,7 @@ Masks client names, IDs and other personal data in text, CSV and Excel files bef
 Everything runs on this computer. Nothing is sent anywhere.
 
 Usage
-  controlwright-redact scrub <file> [options]     mask a .txt, .md, .csv or .xlsx file
+  controlwright-redact scrub <file> [options]     mask a .txt, .md, .csv, .xlsx, .docx or .pdf file
   controlwright-redact restore <file> --vault <file> [options]
                                                    put the original values back in text an AI returned
   controlwright-redact serve [options]            start the local server and container API
@@ -81,9 +81,9 @@ async function licenseState(flags: Record<string, string | true>): Promise<Licen
   return stateFor(key);
 }
 
-function sibling(file: string, mid: string): string {
+function sibling(file: string, mid: string, newExt?: string): string {
   const ext = extname(file);
-  return join(dirname(file), `${basename(file, ext)}.${mid}${ext}`);
+  return join(dirname(file), `${basename(file, ext)}.${mid}${newExt ?? ext}`);
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -102,7 +102,7 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'license') {
     const s = await licenseState(flags);
     console.log(s.message);
-    if (ENFORCED) console.log(`Plan: ${s.plan}${s.daysLeft !== undefined ? `, ${s.daysLeft} day(s) left` : ''}. Local server: ${s.limits.server ? 'yes' : 'no'}. Excel: ${s.limits.xlsx ? 'yes' : 'no'}.`);
+    if (ENFORCED) console.log(`Plan: ${s.plan}${s.daysLeft !== undefined ? `, ${s.daysLeft} day(s) left` : ''}. Local server: ${s.limits.server ? 'yes' : 'no'}. Excel: ${s.limits.xlsx ? 'yes' : 'no'}. Word: ${s.limits.docx ? 'yes' : 'no'}. PDF pages: ${Number.isFinite(s.limits.pdfPages) ? s.limits.pdfPages : 'any'}.`);
     return s.status === 'licensed' ? 0 : 1;
   }
 
@@ -118,12 +118,24 @@ export async function main(argv: string[]): Promise<number> {
     try {
       const { session } = service.newSession({ roster: typeof flags.roster === 'string' ? readFileSync(flags.roster, 'utf8') : undefined, strict: flags.strict === true });
       const ext = extname(file).toLowerCase();
-      const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'scrubbed');
+      const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'scrubbed', ext === '.pdf' ? '.txt' : undefined);
       let summary = '';
       if (ext === '.xlsx') {
         const res = await session.scrubXlsx(readFileSync(file));
         writeFileSync(out, res.buffer);
         summary = `${res.sheets.length} sheet(s) processed`;
+      } else if (ext === '.docx') {
+        const res = await session.scrubDocx(readFileSync(file));
+        writeFileSync(out, res.buffer);
+        summary = `${res.report.items} item(s) masked in the Word file`;
+        for (const w of res.report.warnings) console.error(`Check: ${w}`);
+        if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
+      } else if (ext === '.pdf') {
+        const res = await session.scrubPdf(readFileSync(file), typeof flags['pdf-password'] === 'string' ? flags['pdf-password'] : undefined);
+        writeFileSync(out, res.text);
+        summary = `${res.spans.length} item(s) masked in ${res.pages} page(s) of text`;
+        if (res.emptyPages.length) console.error(`Check: page(s) ${res.emptyPages.join(', ')} had no text (scanned pages are not read yet).`);
+        if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (ext === '.csv') {
         const res = await session.scrubCsv(readFileSync(file, 'utf8'));
         writeFileSync(out, res.text);
@@ -149,7 +161,7 @@ export async function main(argv: string[]): Promise<number> {
     const file = pos[0];
     if (!file) throw new Error('Give the file to restore.');
     if (typeof flags.vault !== 'string') throw new Error('Give the key file with --vault <file>.');
-    if (extname(file).toLowerCase() === '.xlsx') throw new Error('Restore works on text and CSV. Paste the AI answer into a text file first.');
+    if (['.xlsx', '.docx', '.pdf'].includes(extname(file).toLowerCase())) throw new Error('Restore works on text and CSV. Paste the AI answer into a text file first.');
     const vault = await Vault.decrypt(readFileSync(flags.vault, 'utf8'), passphrase(flags));
     const res = vault.restore(readFileSync(file, 'utf8'));
     const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'restored');

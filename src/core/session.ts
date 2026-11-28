@@ -5,6 +5,8 @@ import { residualCheck, type Leftover } from './residual.js';
 import { Roster } from './roster.js';
 import type { CustomPattern, DetectOptions, Detector, EntityType, MaskResult } from './types.js';
 import { Vault, type VaultJson } from './vault.js';
+import { maskDocx } from './docx.js';
+import { extractPdf, PdfError } from '../pdf/extract.js';
 import { describeLimit, LimitError, UNLIMITED, openState, type LicenseState } from '../license/license.js';
 import { maskXlsx, planXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
 
@@ -97,6 +99,28 @@ export class Session {
   async scrubXlsx(data: ArrayBuffer | Uint8Array, plans?: SheetPlan[]): Promise<{ buffer: Uint8Array<ArrayBuffer>; sheets: SheetResult[] }> {
     if (!this.license.limits.xlsx) this.deny('xlsx');
     return maskXlsx(data, this.vault, this.options(), plans);
+  }
+
+  async scrubDocx(data: ArrayBuffer | Uint8Array): Promise<Awaited<ReturnType<typeof maskDocx>>> {
+    if (!this.license.limits.docx) this.deny('docx');
+    return maskDocx(data, this.vault, this.options(), {}, this.allAllow());
+  }
+
+  /** Read the text of a PDF. Throws a limit error when the plan does not allow that many pages. */
+  async readPdf(data: ArrayBuffer | Uint8Array, password?: string): Promise<Awaited<ReturnType<typeof extractPdf>>> {
+    const limit = this.license.limits.pdfPages;
+    try {
+      return await extractPdf(data, { password, pageLimit: Number.isFinite(limit) ? limit : undefined });
+    } catch (e) {
+      if (e instanceof PdfError && e.code === 'pages') this.deny('pdfPages');
+      throw e;
+    }
+  }
+
+  async scrubPdf(data: ArrayBuffer | Uint8Array, password?: string): Promise<Awaited<ReturnType<Session['scrubText']>> & { pages: number; emptyPages: number[] }> {
+    const pdf = await this.readPdf(data, password);
+    const res = await this.scrubText(pdf.text);
+    return { ...res, pages: pdf.pages, emptyPages: pdf.emptyPages };
   }
 
   restore(text: string): ReturnType<Vault['restore']> {

@@ -20,6 +20,11 @@ const common = {
 await build({ ...common, entryPoints: { cli: 'src/server/cli.ts', worker: 'src/server/worker.ts' }, outdir: out, outExtension: { '.js': '.mjs' } });
 copyFileSync('models/name-model/name-model.cwnm', `${out}/name-model.cwnm`);
 try {
+  copyFileSync('docs/THIRD_PARTY_LICENSES.txt', `${out}/THIRD_PARTY_LICENSES.txt`);
+} catch {
+  console.warn('Note: docs/THIRD_PARTY_LICENSES.txt not found. Run npm run licenses first.');
+}
+try {
   copyFileSync('dist/controlwright-redact.html', `${out}/controlwright-redact.html`);
 } catch {
   console.warn('Note: dist/controlwright-redact.html not found. Run npm run build first to include the web app.');

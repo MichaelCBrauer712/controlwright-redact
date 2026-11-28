@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { LimitError } from '../license/license.js';
+import { PdfError } from '../pdf/extract.js';
 import type { RedactService } from './service.js';
 
 export interface HttpConfig {
@@ -119,6 +120,16 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
           const out = await session.scrubCsv(str(b.csv, 'csv'));
           return json(res, 200, { csv: out.text, report: out.report, leftovers: out.leftovers });
         }
+        if (req.method === 'POST' && parts[3] === 'scrub-docx') {
+          const b = await readJson(req, max);
+          const out = await session.scrubDocx(Buffer.from(str(b.docx, 'docx'), 'base64'));
+          return json(res, 200, { docx: Buffer.from(out.buffer).toString('base64'), report: out.report, preview: out.preview, leftovers: out.leftovers });
+        }
+        if (req.method === 'POST' && parts[3] === 'scrub-pdf') {
+          const b = await readJson(req, max);
+          const out = await session.scrubPdf(Buffer.from(str(b.pdf, 'pdf'), 'base64'), typeof b.password === 'string' ? b.password : undefined);
+          return json(res, 200, { text: out.text, pages: out.pages, emptyPages: out.emptyPages, counts: out.counts, leftovers: out.leftovers });
+        }
         if (req.method === 'POST' && parts[3] === 'restore') {
           const b = await readJson(req, max);
           return json(res, 200, session.restore(str(b.text, 'text')));
@@ -127,6 +138,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
       return json(res, 404, { error: 'Not found.' });
     } catch (e) {
       if (e instanceof LimitError) return json(res, 402, { error: e.message, limit: e.limit });
+      if (e instanceof PdfError) return json(res, 422, { error: e.code === 'password' ? 'This PDF needs a password.' : 'This PDF could not be read.', code: e.code });
       const status = (e as { status?: number }).status ?? 500;
       json(res, status, { error: status === 500 ? 'Something went wrong on the server.' : (e as Error).message });
       if (status === 500) cfg.log?.(`error ${(e as Error).message}`);

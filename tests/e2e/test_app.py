@@ -19,6 +19,29 @@ def make_fixtures():
     wb.save(os.path.join(TMP, "positions.xlsx"))
     open(os.path.join(TMP, "positions.csv"), "w").write('Account Name,Account Number,Symbol,Quantity,Market Value\n"Smith, Robert J.",1234-5678,AAPL,100,"$18,250.00"\nLinda Hargrove-Cole IRA,9988-7766,MSFT,50,"$21,500.00"\n')
     open(os.path.join(TMP, "notes.csv"), "w").write('Account Name,Notes\n"Smith, Robert J.","called oluwaseun adeyemi at the CPA firm, then followed up with the trustee"\nMary Smith,"Sent the Form 1099-DIV to the Internal Revenue Service"\n')
+
+    import docx as _docx
+    from docx.shared import RGBColor as _RGB
+    d = _docx.Document()
+    d.core_properties.author = "Dana Reyes"; d.core_properties.title = "Hendricks review"
+    d.sections[0].header.paragraphs[0].text = "Confidential: Hendricks Family Trust"
+    d.add_heading("Annual review: Robert J. Hendricks", 1)
+    para = d.add_paragraph()
+    para.add_run("Robert "); r2 = para.add_run("Hendricks"); r2.bold = True; r2.font.color.rgb = _RGB(200, 0, 0)
+    para.add_run(" (SSN 412-67-"); para.add_run("9034").italic = True
+    para.add_run(") asked about the IRA rollover. His CPA Tom Nguyen is at tom@nguyencpa.com. Account number: 9988-7766-12.")
+    d.add_comment(runs=[para.runs[0]], text="Check the SSN", author="Dana Reyes", initials="DR")
+    d.save(os.path.join(TMP, "review.docx"))
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(os.path.join(TMP, "sample.pdf"), pagesize=letter)
+    c.drawString(72, 740, "Meeting notes: Robert J. Hendricks (SSN 412-67-9034)")
+    c.drawString(72, 722, "Called his CPA Tom Nguyen at 239-555-0148 about the IRA rollover.")
+    c.showPage()
+    c.drawString(72, 740, "Page two: Carol Hendricks, DOB 4/12/1955, email carol@example.com")
+    c.showPage(); c.save()
+    c = canvas.Canvas(os.path.join(TMP, "scan.pdf"), pagesize=letter)
+    c.rect(100, 100, 300, 300, fill=1); c.showPage(); c.save()
 make_fixtures()
 results = []
 def check(name, cond, extra=""):
@@ -189,6 +212,44 @@ async def main():
         notesout = open(p4).read()
         check("model scans free text cells in a spreadsheet", "oluwaseun" not in notesout.lower() and "adeyemi" not in notesout.lower(), notesout)
         check("spreadsheet keeps institutions readable", "Internal Revenue Service" in notesout, notesout)
+
+
+        # DOCX
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/review.docx")
+        await page.wait_for_selector("#tableResult:not(.hidden) #tableOut", state="attached")
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#tableOut .btn.primary", timeout=120000)
+        check("word preview shows tokens", "[NAME_" in await page.inner_text("#tableOut .docpreview"))
+        async with page.expect_download() as d5:
+            await page.click("#tableOut .btn.primary")
+        dl5 = await d5.value
+        p5 = TMP + "/review.masked.docx"
+        await dl5.save_as(p5)
+        zd = zipfile.ZipFile(p5)
+        alltext = "".join(zd.read(n).decode("utf8", "ignore") for n in zd.namelist() if n.endswith(".xml"))
+        check("word file masked in body, header, comments and properties", not any(w in alltext for w in ["Hendricks", "Robert", "Nguyen", "412-67", "9034", "9988-7766", "Reyes", "nguyencpa"]), "")
+        check("word file keeps its formatting and has no thumbnail", "<w:b/>" in zd.read("word/document.xml").decode() and not [n for n in zd.namelist() if "thumbnail" in n])
+
+        # PDF
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/sample.pdf")
+        for _ in range(100):
+            if "Read 2 pages" in await page.inner_text("#status"): break
+            await page.wait_for_timeout(200)
+        check("pdf text is read into the box", "Hendricks" in await page.input_value("#input") and "Read 2 pages" in await page.inner_text("#status"), await page.inner_text("#status"))
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#textResult:not(.hidden)", timeout=120000)
+        pdfout = await page.input_value("#output")
+        check("pdf text masked", not any(w in pdfout for w in ["412-67-9034", "239-555-0148", "carol@example.com", "Hendricks"]), pdfout)
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/scan.pdf")
+        for _ in range(100):
+            if "No text was found" in await page.inner_text("#status"): break
+            await page.wait_for_timeout(200)
+        check("a scanned pdf is reported instead of silently empty", "No text was found" in await page.inner_text("#status"), await page.inner_text("#status"))
+        csp_errs = [c for c in console if "Content Security Policy" in c]
+        check("reading pdf and word files caused no policy violations", not csp_errs, str(csp_errs))
 
         # network lockdown
         ext_before_probe = [u for u in requests if not u.startswith(("file:", "data:", "blob:"))]

@@ -67,6 +67,23 @@ async def main():
         await wait_text(page, "#status", "license")
         check("demo refuses long text with a clear message", "4,000 characters" in await page.inner_text("#status"), await page.inner_text("#status"))
 
+        # Word files and long PDFs need a license
+        import os, tempfile
+        d = tempfile.mkdtemp()
+        import docx as _d
+        doc = _d.Document(); doc.add_paragraph("SSN 412-67-9034"); doc.save(d + "/a.docx")
+        from reportlab.pdfgen import canvas as _c
+        cv = _c.Canvas(d + "/long.pdf")
+        for n in range(5):
+            cv.drawString(72, 700, f"Page {n + 1} text"); cv.showPage()
+        cv.save()
+        await page.set_input_files("#fileInput", d + "/a.docx")
+        await wait_text(page, "#status", "license")
+        check("demo refuses a Word file with a clear message", "Word files need a license" in await page.inner_text("#status"), await page.inner_text("#status"))
+        await page.set_input_files("#fileInput", d + "/long.pdf")
+        await wait_text(page, "#status", "pages")
+        check("demo refuses a PDF over three pages", "3 pages" in await page.inner_text("#status"), await page.inner_text("#status"))
+
         await page.click("#tab-settings")
         await page.fill("#licenseKey", forged)
         await page.click("#licenseApply")
@@ -83,6 +100,11 @@ async def main():
         await page.click("#scrubBtn")
         await page.wait_for_selector("#textResult:not(.hidden)", timeout=120000)
         check("licensed plan scrubs long text", "239-555-0148" not in await page.input_value("#output"))
+        await page.set_input_files("#fileInput", d + "/a.docx")
+        await page.wait_for_selector("#tableResult:not(.hidden) #tableOut", state="attached")
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#tableOut .btn.primary", timeout=120000)
+        check("a licensed plan masks a Word file", "[SSN_" in await page.inner_text("#tableOut .docpreview"))
 
         await page.reload()
         await page.wait_for_selector("#scrubBtn")

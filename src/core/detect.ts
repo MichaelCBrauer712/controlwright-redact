@@ -141,6 +141,28 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
   return out;
 }
 
+const MEMORY_TYPES = new Set<string>(['SSN', 'EIN', 'ACCOUNT', 'CARD', 'ROUTING']);
+
+/** An identifier masked once is masked every time it appears again in the same text, even with no label beside it, such as in a table cell. */
+function valueMemory(text: string, spans: Span[]): Span[] {
+  const known = new Map<string, Span>();
+  for (const s of spans) {
+    if (!MEMORY_TYPES.has(s.type) || (s.source !== 'pattern' && s.source !== 'roster')) continue;
+    const v = text.slice(s.start, s.end);
+    if (v.replace(/\D/g, '').length >= 7 && !known.has(v)) known.set(v, s);
+  }
+  const out: Span[] = [];
+  for (const [v, s] of known) {
+    for (let at = text.indexOf(v); at >= 0; at = text.indexOf(v, at + v.length)) {
+      const end = at + v.length;
+      if (/[A-Za-z0-9]/.test(text[at - 1] ?? '') || /[A-Za-z0-9]/.test(text[end] ?? '')) continue;
+      if (spans.some((x) => x.start < end && at < x.end)) continue;
+      out.push({ start: at, end, type: s.type, source: 'pattern', confidence: 0.9, entityKey: s.entityKey, reason: 'Same value as one masked earlier in this text' });
+    }
+  }
+  return out;
+}
+
 export async function detect(text: string, opts: DetectOptions = {}): Promise<Span[]> {
   const threshold = opts.threshold ?? (opts.strict ? 0.3 : 0.5);
   const ctx: DetectContext = { allowlist: new Set([...DEFAULT_ALLOWLIST, ...(opts.allowlist ?? [])].map((p) => fold(p).replace(/\s+/g, ' ').trim())) };
@@ -163,13 +185,17 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
     // A shape rule guess ("Two capitalised words after a word that introduces a person") is only trusted without the
     // model's agreement in strict mode. Standard mode asks the model, which keeps "to Internal Revenue Service" unmasked.
     for (const s of spans) {
-      if (s.weak && !modelSpans.some((m) => s.start < m.end && m.start < s.end)) s.confidence = Math.max(0, s.confidence - 0.2);
+      if (s.weak && s.source !== 'gazetteer' && !modelSpans.some((m) => s.start < m.end && m.start < s.end)) s.confidence = Math.max(0, s.confidence - 0.2);
     }
   }
   const kept = spans.filter((s) => s.confidence >= threshold);
   const allowed = applyAllowlist(text, kept, ctx, opts.roster?.allow ?? []);
   const resolved = resolveOverlaps(allowed);
-  if (opts.idsOnly || opts.guessNames === false) return resolved;
-  const again = nameMemory(text, resolved, ctx);
-  return again.length ? resolveOverlaps([...resolved, ...again]) : resolved;
+  let result = resolved;
+  if (!(opts.idsOnly || opts.guessNames === false)) {
+    const again = nameMemory(text, result, ctx);
+    if (again.length) result = resolveOverlaps([...result, ...again]);
+  }
+  const repeats = valueMemory(text, result);
+  return repeats.length ? resolveOverlaps([...result, ...repeats]) : result;
 }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="/*CSP*/">
+<meta name="referrer" content="no-referrer">
+<title>Controlwright Redact: account</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><h1>Controlwright Redact</h1><p class="muted">Account and license</p></header>
+<main>
+  <p class="notice">This site only handles your account, billing and license key. The Redact app itself never connects to this site or anywhere else, and your documents never leave your computer.</p>
+
+  <section id="signedOut" class="card hidden">
+    <h2>Sign in</h2>
+    <p class="muted">Enter your email. We send a one time sign in link. There is no password.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" placeholder="you@yourfirm.com">
+    <button id="sendLink" type="button">Send sign in link</button>
+    <p id="signInStatus" role="status" class="muted"></p>
+  </section>
+
+  <section id="signedIn" class="hidden">
+    <div class="card">
+      <h2>Your license</h2>
+      <p id="who" class="muted"></p>
+      <div id="licenseNone" class="hidden"><p>You do not have a license yet. Choose a plan below.</p></div>
+      <div id="licenseCurrent" class="hidden">
+        <p id="licenseLine"></p>
+        <textarea id="licenseKey" rows="4" readonly spellcheck="false"></textarea>
+        <button id="copyKey" type="button">Copy key</button>
+        <span id="copyStatus" role="status" class="muted"></span>
+        <p class="muted">Paste this key in the app under Settings, License, or save it to <code>~/.controlwright/license.key</code> for the command line and server. When your subscription renews, a new key appears here. Paste the new one.</p>
+      </div>
+      <button id="billing" type="button" class="secondary hidden">Manage billing</button>
+    </div>
+
+    <div class="card">
+      <h2>Choose a plan</h2>
+      <div id="plans"></div>
+      <label for="holder">License name (your firm)</label>
+      <input id="holder" type="text" maxlength="120" autocomplete="organization" placeholder="Acme Advisors LLC">
+      <div id="seatsRow" class="hidden">
+        <label for="seats">People who will use it</label>
+        <input id="seats" type="number" min="1" max="500" value="1">
+      </div>
+      <button id="buy" type="button">Continue to payment</button>
+      <p id="buyStatus" role="status" class="muted"></p>
+    </div>
+
+    <button id="signOut" type="button" class="secondary">Sign out</button>
+  </section>
+</main>
+<footer><p class="muted">Payments are handled by Stripe. We never see or store your card.</p></footer>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

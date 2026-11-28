@@ -79,7 +79,7 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 ## Plan for the full tier
 
-Done: speed (worker pool), local service and command line, single tenant container files, license keys. Still open: hosted app (accounts, billing, license issuing), building the container image on a host with Docker, real sample evaluation.
+Done: speed (worker pool), local service and command line, single tenant container files, license keys, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.
 
 1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
 2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.

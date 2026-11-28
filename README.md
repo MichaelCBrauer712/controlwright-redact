@@ -88,6 +88,7 @@ src/core/     detection engine, tokens, tables (runs in the browser and in Node)
 src/model/    name model: tokenizer, inference engine, detector
 models/       the name model file, its license and provenance
 tools/        converter that makes the model file from the upstream package
+hosted/       account, billing and license site (code only, not deployed)
 src/license/  signed license keys and plan limits
 src/server/   command line, local server, worker thread pool (Node only)
 src/web/      the single page app

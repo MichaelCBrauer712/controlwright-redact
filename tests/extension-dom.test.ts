@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeCounts, domText, findPrompt, findSendButton, isSendButton, lastReply, readText, sameText, sendButtonsNear, writeText } from '../src/extension/dom.js';
+import { describeCounts, domText, findPrompt, fileKind, findSendButton, isSendButton, isTextFile, lastReply, maskedName, readText, sameText, sendButtonsNear, writeText } from '../src/extension/dom.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -208,5 +208,33 @@ describe('send buttons', () => {
     expect(findSendButton(box)).toBe(b);
     b.setAttribute('aria-disabled', 'true');
     expect(findSendButton(box)).toBeNull();
+  });
+});
+
+describe('file helpers', () => {
+  const f = (name: string, type = '') => ({ name, type });
+
+  it('reads text style files itself and nothing else', () => {
+    for (const n of ['notes.txt', 'Client List.CSV', 'export.tsv', 'data.json', 'page.html', 'mail.eml', 'settings.yaml']) expect(isTextFile(f(n))).toBe(true);
+    expect(isTextFile(f('blob', 'text/plain'))).toBe(true);
+    expect(isTextFile(f('blob', 'application/json'))).toBe(true);
+    for (const n of ['statement.pdf', 'letter.docx', 'book.xlsx', 'scan.png', 'archive.zip', 'noextension']) expect(isTextFile(f(n))).toBe(false);
+  });
+
+  it('names the kinds it cannot read in plain words', () => {
+    expect(fileKind(f('a.pdf'))).toBe('PDF');
+    expect(fileKind(f('x', 'application/pdf'))).toBe('PDF');
+    expect(fileKind(f('a.docx'))).toBe('Word or document');
+    expect(fileKind(f('a.xlsx'))).toBe('spreadsheet');
+    expect(fileKind(f('a.JPG'))).toBe('picture');
+    expect(fileKind(f('x', 'image/png'))).toBe('picture');
+    expect(fileKind(f('a.zip'))).toBe('this kind of file');
+  });
+
+  it('names a masked copy next to the original', () => {
+    expect(maskedName('notes.txt')).toBe('notes masked.txt');
+    expect(maskedName('my.client.list.csv')).toBe('my.client.list masked.csv');
+    expect(maskedName('README')).toBe('README masked');
+    expect(maskedName('.env')).toBe('.env masked');
   });
 });

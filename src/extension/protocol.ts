@@ -10,9 +10,11 @@ export interface ExtSettings {
   showButtons: boolean;
   /** Stop Enter and the Send button while the prompt still holds personal data, and offer to mask it. */
   sendGuard: boolean;
+  /** Check files before they are attached to a chat, and stop them while they still hold personal data or cannot be checked. */
+  fileGuard: boolean;
 }
 
-export const DEFAULT_SETTINGS: ExtSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, showButtons: true, sendGuard: true };
+export const DEFAULT_SETTINGS: ExtSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, showButtons: true, sendGuard: true, fileGuard: true };
 
 /** What a loaded team rules file adds besides the client list, which is stored sealed on its own. */
 export interface TeamExtras {

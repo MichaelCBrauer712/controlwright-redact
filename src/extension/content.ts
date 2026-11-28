@@ -1,5 +1,5 @@
 import type { EntityType } from '../core/types.js';
-import { describeCounts, findPrompt, findSendButton, isSendButton, lastReply, readText, sendButtonsNear, writeText, type Editable } from './dom.js';
+import { describeCounts, fileKind, findPrompt, findSendButton, isSendButton, isTextFile, lastReply, maskedName, readText, sendButtonsNear, writeText, type Editable } from './dom.js';
 import { DEFAULT_SETTINGS, STORE, type EngineReply, type EngineRequest, type ExtSettings, type Wire } from './protocol.js';
 
 declare const __EXT_TEST__: boolean | undefined;
@@ -91,12 +91,14 @@ function main(): void {
   // Send guard state. Verdicts are kept by the text with whitespace removed, so a re-wrapped box still matches.
   type Verdict = { key: string; state: 'clean' | 'found' | 'error' | 'waived'; items: number; counts: Partial<Record<EntityType, number>>; message?: string };
   let guardOn = DEFAULT_SETTINGS.sendGuard;
+  let fileGuardOn = DEFAULT_SETTINGS.fileGuard;
   const verdicts = new Map<string, Verdict>();
   const pending = new Map<string, Promise<Verdict>>();
 
   const applySettings = (s: Partial<ExtSettings> | undefined): void => {
     bar.style.display = (s?.showButtons ?? DEFAULT_SETTINGS.showButtons) ? '' : 'none';
     guardOn = s?.sendGuard ?? DEFAULT_SETTINGS.sendGuard;
+    fileGuardOn = s?.fileGuard ?? DEFAULT_SETTINGS.fileGuard;
     // Any change of settings can change what counts as personal data, so earlier answers are dropped.
     verdicts.clear();
     warn.classList.remove('on');
@@ -421,6 +423,166 @@ function main(): void {
       e.preventDefault();
       e.stopImmediatePropagation();
       void gate(box, 'click', b as HTMLElement);
+    },
+    true,
+  );
+
+  // ---- File guard: check files before the site attaches them (file picker, drag and drop, pasted files).
+  const FILE_MAX_BYTES = 100_000;
+  const FILE_MAX_CHARS = 12_000;
+  type FileResult = { file: File; state: 'clean' | 'found' | 'unchecked'; items: number; counts: Partial<Record<EntityType, number>>; why?: string };
+  /** Files already cleared, by name, size and date, so the event that follows a release is not stopped again. */
+  const cleared = new Map<string, number>();
+  const sig = (f: File): string => `${f.name}|${f.size}|${f.lastModified}`;
+  const clear = (files: File[]): void => {
+    const until = Date.now() + 30_000;
+    for (const f of files) cleared.set(sig(f), until);
+  };
+  const allCleared = (files: File[]): boolean => files.every((f) => (cleared.get(sig(f)) ?? 0) > Date.now());
+  let fileRun = 0;
+
+  async function inspect(f: File): Promise<FileResult> {
+    const skip = (why: string): FileResult => ({ file: f, state: 'unchecked', items: 0, counts: {}, why });
+    if (!isTextFile(f)) return skip(`${fileKind(f)}, not read here`);
+    if (f.size > FILE_MAX_BYTES) return skip('too long to check here');
+    let text: string;
+    try {
+      text = await f.text();
+    } catch {
+      return skip('could not be read');
+    }
+    if (text.length > FILE_MAX_CHARS) return skip('too long to check here');
+    if (!text.trim()) return { file: f, state: 'clean', items: 0, counts: {} };
+    const r = await engine({ op: 'check', text });
+    if (!r.ok) return skip('the check did not run');
+    return { file: f, state: (r.items ?? 0) > 0 ? 'found' : 'clean', items: r.items ?? 0, counts: r.counts ?? {} };
+  }
+
+  const toList = (files: File[]): FileList => {
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    return dt.files;
+  };
+
+  async function gateFiles(files: File[], proceed: (files: File[]) => void, abandon: () => void): Promise<void> {
+    const run = ++fileRun;
+    showCard(el('h4', { text: files.length > 1 ? 'Checking the files before they are attached…' : 'Checking the file before it is attached…' }), el('p', { class: 'muted', text: 'This stays in your browser.' }));
+    const results: FileResult[] = [];
+    for (const f of files) {
+      results.push(await inspect(f));
+      if (run !== fileRun) return; // a newer pick took over
+    }
+    const found = results.filter((r) => r.state === 'found');
+    const unchecked = results.filter((r) => r.state === 'unchecked');
+    if (!found.length && !unchecked.length) {
+      clear(files);
+      closeCard();
+      return proceed(files);
+    }
+    const lines = results.map((r) =>
+      el('p', { class: r.state === 'found' ? 'bad' : 'muted', text: `${r.file.name}: ${r.state === 'found' ? `${r.items} item${r.items === 1 ? '' : 's'} of personal data (${describeCounts(r.counts)})` : r.state === 'unchecked' ? `not checked (${r.why})` : 'nothing found'}` }),
+    );
+    const kids: Array<Node | string> = [el('h4', { class: found.length ? 'bad' : '', text: found.length ? 'Stopped before attaching' : 'Not checked before attaching' }), ...lines];
+    if (unchecked.length) kids.push(el('p', { class: 'muted', text: 'A file that is not checked can still hold personal data. Mask a PDF or Word file in Controlwright Redact first, then attach the masked copy.' }));
+    const attachAsIs = (): void => {
+      clear(files);
+      closeCard();
+      proceed(files);
+    };
+    const maskAndAttach = async (): Promise<void> => {
+      showCard(el('h4', { text: 'Masking…' }), el('p', { class: 'muted', text: 'This stays in your browser.' }));
+      const out = files.slice();
+      for (const r of found) {
+        const rep = await engine({ op: 'scrub', text: await r.file.text() });
+        if (run !== fileRun) return;
+        if (!rep.ok) {
+          abandon();
+          return showError(`${r.file.name} was not attached. ${rep.error}`);
+        }
+        out[files.indexOf(r.file)] = new File([rep.text ?? ''], maskedName(r.file.name), { type: r.file.type, lastModified: Date.now() });
+      }
+      clear(out);
+      proceed(out);
+      const c = showCard(el('h4', { text: `Attached ${found.length === 1 ? 'a masked copy' : `${found.length} masked copies`}` }), el('p', { class: 'muted', text: unchecked.length ? 'Files that were not checked went as they are.' : 'The real values stay on this computer. Restore works on the reply.' }), el('div', { class: 'row' }, closeBtn()));
+      window.setTimeout(() => {
+        if (card === c) closeCard();
+      }, 5000);
+    };
+    const cancel = (): void => {
+      abandon();
+      closeCard();
+    };
+    kids.push(el('div', { class: 'row' }, ...(found.length ? [btn('Mask and attach', () => void maskAndAttach())] : []), btn('Attach anyway', attachAsIs, found.length ? 'sec' : ''), btn('Cancel', cancel, 'sec')));
+    showCard(...kids);
+  }
+
+  /** One pick in a file picker fires input and then change. The first starts the check and the second is held back with it. */
+  let lastPick: { input: HTMLInputElement; at: number; via: string } | null = null;
+  const onPicker = (e: Event): void => {
+    const t = e.target;
+    if (!fileGuardOn || !(t instanceof HTMLInputElement) || t.type !== 'file') return;
+    const files = Array.from(t.files ?? []);
+    if (!files.length || allCleared(files)) return;
+    e.stopImmediatePropagation();
+    if (e.type === 'change' && lastPick && lastPick.input === t && lastPick.via === 'input' && Date.now() - lastPick.at < 1000) {
+      lastPick.via = 'change';
+      return;
+    }
+    lastPick = { input: t, at: Date.now(), via: e.type };
+    void gateFiles(
+      files,
+      (fs) => {
+        t.files = toList(fs);
+        t.dispatchEvent(new Event('input', { bubbles: true }));
+        t.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      () => {
+        t.value = '';
+      },
+    );
+  };
+  document.addEventListener('input', onPicker, true);
+  document.addEventListener('change', onPicker, true);
+
+  document.addEventListener(
+    'drop',
+    (e) => {
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (!fileGuardOn || !files.length || allCleared(files) || e.target === host) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const target = e.target instanceof Element ? e.target : document.body;
+      void gateFiles(
+        files,
+        (fs) => {
+          const dt = new DataTransfer();
+          for (const f of fs) dt.items.add(f);
+          target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: e.clientX, clientY: e.clientY }));
+        },
+        () => undefined,
+      );
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'paste',
+    (e) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      // Text that arrives with a copied picture (a range copied from a spreadsheet, say) is left alone: the send guard covers the text.
+      if (!fileGuardOn || !files.length || allCleared(files) || e.clipboardData?.getData('text/plain')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const target = e.target instanceof Element ? e.target : document.body;
+      void gateFiles(
+        files,
+        (fs) => {
+          const dt = new DataTransfer();
+          for (const f of fs) dt.items.add(f);
+          target.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
+        },
+        () => undefined,
+      );
     },
     true,
   );

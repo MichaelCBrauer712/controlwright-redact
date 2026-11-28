@@ -36,8 +36,16 @@ PAGES = {
 <textarea id="box" placeholder="Ask anything" rows="3" cols="60"></textarea>
 <button id="go" type="button" aria-label="Submit" style="width:60px;height:30px">Go</button>
 <input id="q" type="text" placeholder="Search chats">
+<input id="f" type="file" multiple>
+<div id="drop" style="width:200px;height:60px;border:1px solid #888">drop here</div>
 <script>
-window.__state='';window.__sent=[];window.__qsent=[];
+window.__state='';window.__sent=[];window.__qsent=[];window.__files=[];window.__pasted=null;
+async function rec(fs,via){ for(const f of Array.from(fs)){ window.__files.push({via,name:f.name,text:await f.text()}); } }
+document.getElementById('f').addEventListener('change',e=>{ rec(e.target.files,'input'); });
+const dz=document.getElementById('drop');
+dz.addEventListener('dragover',e=>e.preventDefault());
+dz.addEventListener('drop',e=>{ e.preventDefault(); rec(e.dataTransfer.files,'drop'); });
+document.getElementById('box').addEventListener('paste',e=>{ window.__pasted=e.clipboardData.getData('text/plain'); if(e.clipboardData.files.length){ e.preventDefault(); rec(e.clipboardData.files,'paste'); } });
 const box=document.getElementById('box');
 box.addEventListener('input',e=>{window.__state=e.target.value});
 function send(){ if(!box.value.trim()) return; window.__sent.push(box.value); box.value=''; window.__state=''; }
@@ -339,6 +347,92 @@ async def main():
         check("with the guard switched off a message goes straight out", went and (await sent())[4] == LEAKY and await g1.locator("[data-controlwright-redact] >> .card").count() == 0, str(await sent()))
         await pop.check("#sendGuard")
         await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === true)"))
+
+        # ---- file guard
+        await pop.bring_to_front()
+        await pop.check("#fileGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.fileGuard === true)"))
+        await g1.bring_to_front()
+        files = lambda: g1.evaluate("window.__files")
+        any_card = "[data-controlwright-redact] >> .card"
+        PII_TXT = b"Client: Robert J. Hendricks\nSSN 412-67-9034\n"
+        CLEAN_TXT = b"Agenda for the quarterly review.\nItems: fees, rebalancing and benchmarks.\n"
+        await g1.set_input_files("#f", {"name": "clean.txt", "mimeType": "text/plain", "buffer": CLEAN_TXT})
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 1"))
+        fl = await files()
+        check("a text file with nothing to mask is attached without a prompt", ok and fl[0]["name"] == "clean.txt" and fl[0]["text"] == CLEAN_TXT.decode(), str(fl))
+        await poll(lambda: g1.evaluate("!document.querySelector('[data-controlwright-redact]').shadowRoot.querySelector('.card')"))
+
+        await g1.set_input_files("#f", {"name": "client.txt", "mimeType": "text/plain", "buffer": PII_TXT})
+        await g1.wait_for_selector(card_h4("Stopped before attaching"), timeout=60000)
+        check("a text file with personal data is stopped and not attached", len(await files()) == 1)
+        panel = await g1.inner_text(any_card)
+        check("the panel names the file and what it holds", "client.txt" in panel and "SSN" in panel and "Mask and attach" in panel, panel)
+        await g1.get_by_role("button", name="Cancel").click()
+        check("Cancel leaves the file out and empties the picker", len(await files()) == 1 and await g1.evaluate("document.getElementById('f').value") == "")
+
+        await g1.set_input_files("#f", {"name": "client.txt", "mimeType": "text/plain", "buffer": PII_TXT})
+        await g1.wait_for_selector(card_h4("Stopped before attaching"), timeout=60000)
+        await g1.get_by_role("button", name="Mask and attach").click()
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 2"))
+        await asyncio.sleep(0.5)
+        fl = await files()
+        f2 = fl[1] if len(fl) > 1 else {}
+        check("Mask and attach gives the page a masked copy under a new name", ok and f2.get("name") == "client masked.txt" and "[SSN_1]" in f2.get("text", "") and "412-67" not in f2.get("text", "") and "Hendricks" not in f2.get("text", ""), str(f2))
+        check("the page saw one file for one pick", len(fl) == 2, str(fl))
+
+        await g1.set_input_files("#f", {"name": "client2.txt", "mimeType": "text/plain", "buffer": PII_TXT})
+        await g1.wait_for_selector(card_h4("Stopped before attaching"), timeout=60000)
+        await g1.get_by_role("button", name="Attach anyway").click()
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 3"))
+        fl = await files()
+        check("Attach anyway gives the page the file as it is", ok and fl[2]["name"] == "client2.txt" and fl[2]["text"] == PII_TXT.decode(), str(fl[2:] if len(fl) > 2 else fl))
+
+        await g1.set_input_files("#f", {"name": "statement.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 stand in"})
+        await g1.wait_for_selector(card_h4("Not checked before attaching"), timeout=60000)
+        panel = await g1.inner_text(any_card)
+        check("a PDF is held back as not checked and the panel says to mask it first", "statement.pdf" in panel and "PDF" in panel and "Mask and attach" not in panel and len(await files()) == 3, panel)
+        await g1.get_by_role("button", name="Cancel").click()
+        await g1.set_input_files("#f", {"name": "statement.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4 stand in"})
+        await g1.wait_for_selector(card_h4("Not checked before attaching"), timeout=60000)
+        await g1.get_by_role("button", name="Attach anyway").click()
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 4"))
+        check("a PDF goes through when the person chooses Attach anyway", ok and (await files())[3]["name"] == "statement.pdf")
+
+        dt = await g1.evaluate_handle("() => { const d = new DataTransfer(); d.items.add(new File(['Account holder Robert J. Hendricks, SSN 412-67-9034'], 'drop.txt', {type: 'text/plain'})); return d; }")
+        await g1.dispatch_event("#drop", "dragover", {"dataTransfer": dt})
+        await g1.dispatch_event("#drop", "drop", {"dataTransfer": dt})
+        await g1.wait_for_selector(card_h4("Stopped before attaching"), timeout=60000)
+        check("a dropped file with personal data is stopped", len(await files()) == 4)
+        await g1.get_by_role("button", name="Mask and attach").click()
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 5"))
+        fl = await files()
+        f5 = fl[4] if len(fl) > 4 else {}
+        check("a dropped file arrives masked, through the page's own drop handler", ok and f5.get("via") == "drop" and "[SSN_1]" in f5.get("text", "") and "412-67" not in f5.get("text", ""), str(f5))
+
+        await g1.evaluate("() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'shot.png', {type: 'image/png'})); document.getElementById('box').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); }")
+        await g1.wait_for_selector(card_h4("Not checked before attaching"), timeout=60000)
+        panel = await g1.inner_text(any_card)
+        check("a pasted picture is held back as not checked", "picture" in panel and len(await files()) == 5, panel)
+        await g1.get_by_role("button", name="Attach anyway").click()
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 6"))
+        check("a pasted picture reaches the page after Attach anyway", ok and (await files())[5]["via"] == "paste")
+
+        await g1.evaluate("() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'cells.png', {type: 'image/png'})); d.setData('text/plain', 'plain pasted words'); document.getElementById('box').dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true})); }")
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 7"))
+        check("a paste that carries text is left alone and reaches the page at once", ok and await g1.evaluate("window.__pasted") == "plain pasted words" and (await files())[6]["name"] == "cells.png" and await g1.locator(any_card).count() == 0)
+
+        await pop.bring_to_front()
+        await pop.uncheck("#fileGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.fileGuard === false)"))
+        await asyncio.sleep(0.5)
+        await g1.bring_to_front()
+        await g1.set_input_files("#f", {"name": "client3.txt", "mimeType": "text/plain", "buffer": PII_TXT})
+        ok = await poll(lambda: g1.evaluate("window.__files.length >= 8"))
+        check("with the file guard switched off a file goes straight in", ok and (await files())[7]["text"] == PII_TXT.decode() and await g1.locator(any_card).count() == 0)
+        await pop.bring_to_front()
+        await pop.check("#fileGuard")
+        await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.fileGuard === true)"))
 
         # ---- locking the client list
         await pop.bring_to_front()

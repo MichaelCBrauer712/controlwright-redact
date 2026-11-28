@@ -180,6 +180,28 @@ export function findSendButton(box: Element): HTMLElement | null {
   return sendButtonsNear(box).find((b) => !(b as HTMLButtonElement).disabled && b.getAttribute('aria-disabled') !== 'true' && visible(b)) ?? null;
 }
 
+const TEXT_NAME = /\.(txt|md|markdown|csv|tsv|json|xml|html?|log|eml|ya?ml|ini|cfg|ofx|qif)$/i;
+/** Files the extension can read as plain text, so it can check and mask them itself. */
+export function isTextFile(f: { name: string; type: string }): boolean {
+  return f.type.startsWith('text/') || /json|xml|csv/.test(f.type) || TEXT_NAME.test(f.name);
+}
+
+/** A plain word for a file the extension cannot read, for the panel. */
+export function fileKind(f: { name: string; type: string }): string {
+  const n = f.name.toLowerCase();
+  if (f.type === 'application/pdf' || n.endsWith('.pdf')) return 'PDF';
+  if (/\.(docx?|rtf|odt|pages)$/.test(n)) return 'Word or document';
+  if (/\.(xlsx?|xlsm|ods|numbers)$/.test(n)) return 'spreadsheet';
+  if (f.type.startsWith('image/') || /\.(png|jpe?g|gif|bmp|tiff?|webp|heic)$/.test(n)) return 'picture';
+  return 'this kind of file';
+}
+
+/** The name for a masked copy: notes.txt becomes notes masked.txt. */
+export function maskedName(name: string): string {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? `${name.slice(0, i)} masked${name.slice(i)}` : `${name} masked`;
+}
+
 /** The last reply on the page, for the restore action when nothing is selected. */
 export function lastReply(doc: Document = document): string {
   for (const sel of REPLY_SELECTORS) {

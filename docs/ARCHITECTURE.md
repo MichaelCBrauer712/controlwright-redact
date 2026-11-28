@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (built, now 0.10.0).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
+* **Light tier (built, now 0.10.1).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers

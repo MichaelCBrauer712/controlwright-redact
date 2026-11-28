@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: 0.10.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
+Status: 0.10.1. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 

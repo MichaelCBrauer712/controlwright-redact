@@ -167,6 +167,7 @@ mr mrs ms mx miss dr prof sir madam
 here there now then still yet already again always never often sometimes
 valued customer member members user users guest guests
 q1 q2 q3 q4 fy cy ytd
+ssn dob ein tin itin aba acct pin cvv
 `;
 export const COMMON_WORDS: Set<string> = set(COMMON_RAW);
 

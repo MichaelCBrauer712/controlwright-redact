@@ -39,3 +39,21 @@ describe('Session.check', () => {
     await expect(s.check('x'.repeat(PLAN_LIMITS.demo.maxChars + 1))).rejects.toBeInstanceOf(LimitError);
   });
 });
+
+describe('label words are never taken for names', () => {
+  // A client list with a stray column heading or a bad line can put a word such as SSN in the place of a first name.
+  const text = 'Please check on Hendricks, SSN 412-67-9034. Also DOB 03/04/1960 and EIN 12-3456789.';
+
+  it('keeps SSN, DOB and EIN readable when the client list has them as given names', async () => {
+    for (const roster of ['SSN Whitfield', 'Whitfield, SSN', 'DOB Whitfield\nEIN Ortega']) {
+      const s = new Session();
+      s.setRoster(roster);
+      const r = await s.scrubText(text);
+      expect(r.text, roster).toContain('SSN [SSN_1]');
+      expect(r.text, roster).toContain('DOB [DOB_1]');
+      expect(r.text, roster).toContain('EIN [EIN_1]');
+      const c = await s.check(text);
+      expect(c.counts.NAME ?? 0, roster).toBeLessThanOrEqual(1);
+    }
+  });
+});

@@ -29,7 +29,11 @@ PAGES = {
     # plain contenteditable, like a Quill box
     "https://gemini.google.com/app": ("""<!doctype html><title>Gemini mock</title><body>
 <model-response><message-content id="reply">Hello</message-content></model-response>
-<rich-textarea><div class="ql-editor" contenteditable="true" id="box"></div></rich-textarea></body>""", None),
+<rich-textarea><div class="ql-editor" contenteditable="true" id="box"></div></rich-textarea>
+<script>
+// An editor that clears itself on Delete without announcing it as an input event, the way the live sites' editors can.
+document.getElementById('box').addEventListener('keydown',e=>{ if(e.key==='Delete'){ e.preventDefault(); e.target.textContent=''; } });
+</script></body>""", None),
     # a textarea that keeps its own copy of the value, like a React controlled input
     "https://www.perplexity.ai/": ("""<!doctype html><title>Perplexity mock</title><body>
 <div class="prose" id="reply">Hello</div>
@@ -288,6 +292,8 @@ async def main():
         check("after Mask now the panel says to read it and send", "Read it" in panel, panel)
         boxv = await g1.evaluate("document.getElementById('box').value")
         check("Mask now masked the box without sending", "[SSN_1]" in boxv and "412-67" not in boxv and len(await sent()) == 1, boxv)
+        gone = await poll(lambda: g1.evaluate(f"!({bar_text})"))
+        check("the unmasked count goes away once the box is masked", gone)
         ok = await press_until_sent(g1, 2)
         s2 = (await sent())[1] if len(await sent()) > 1 else ""
         check("the masked message is sent on the next Enter", ok and "[SSN_1]" in s2 and "Hendricks" not in s2 and "412-67" not in s2, s2)
@@ -333,6 +339,18 @@ async def main():
             await cl.keyboard.press("Enter")
             if await poll(lambda: cl.evaluate("window.__paras().length >= 2"), tries=15, delay=200): break
         check("after masking, Enter reaches the rich editor again", len(await cl.evaluate("window.__paras()")) >= 2)
+        # An editor may clear itself on Delete without announcing an input event, so the count must still go away.
+        gm = await ctx.new_page()
+        await gm.goto("https://gemini.google.com/app")
+        await gm.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        await gm.click("#box")
+        await gm.keyboard.type(LEAKY)
+        badge = await poll(lambda: gm.evaluate(bar_text))
+        check("the unmasked count shows in a plain editable box", badge and "unmasked" in badge, str(badge))
+        await gm.keyboard.press("Control+A")
+        await gm.keyboard.press("Delete")
+        gone = await poll(lambda: gm.evaluate(f"!({bar_text})"))
+        check("the unmasked count goes away when an editor clears itself without an input event", gone)
 
         # switching the guard off lets everything through at once
         await pop.bring_to_front()
@@ -439,6 +457,8 @@ async def main():
         await pop.click("#lock")
         locked = await poll(lambda: _msg(pop, "locked"))
         check("locking the client list is shown", locked, await pop.inner_text("#rosterMsg"))
+        # The engine page restarts after a lock, so the status line catches up a moment later.
+        await poll(lambda: pop.evaluate("document.getElementById('status').innerText.toLowerCase().includes('locked')"))
         st3 = await pop.inner_text("#status")
         check("status says the client list is locked", "locked" in st3.lower(), st3)
         await pop.fill("#pass", "wrong-passphrase")

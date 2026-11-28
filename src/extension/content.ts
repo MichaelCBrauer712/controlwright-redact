@@ -177,6 +177,7 @@ function main(): void {
         el('div', { class: 'row' }, closeBtn()),
       );
     }
+    refreshGuard();
     const summary = describeCounts(r.counts ?? {});
     const kids: Array<Node | string> = [
       el('h4', { text: r.items ? `Masked ${r.items} item${r.items === 1 ? '' : 's'}` : 'Nothing found to mask' }),
@@ -199,6 +200,7 @@ function main(): void {
     if (!original) return closeCard();
     await writeText(original.box, original.text);
     original = null;
+    refreshGuard();
     closeCard();
   }
 
@@ -291,6 +293,12 @@ function main(): void {
     } else warn.classList.remove('on');
   }
 
+  /** Called after the extension itself changes the box, and after any edit the page may not announce with an input event. */
+  function refreshGuard(): void {
+    updateBadge();
+    schedulePassive();
+  }
+
   /** Looks at the box a moment after typing stops, so that Enter usually finds an answer waiting. Long text is only checked when Enter is pressed. */
   function schedulePassive(): void {
     window.clearTimeout(passiveTimer);
@@ -379,15 +387,18 @@ function main(): void {
     }
   }
 
-  document.addEventListener(
-    'input',
-    (e) => {
-      const t = e.target;
-      if (!guardOn || !(t instanceof HTMLElement) || t === host) return;
-      if (t instanceof HTMLTextAreaElement || t.isContentEditable) schedulePassive();
-    },
-    true,
-  );
+  // A rich editor handles some edits itself (select all then Delete, cut, undo) without announcing them as input events, so key presses and cuts are watched too.
+  for (const type of ['input', 'keyup', 'cut', 'paste', 'compositionend']) {
+    document.addEventListener(
+      type,
+      (e) => {
+        const t = e.target;
+        if (!guardOn || !(t instanceof HTMLElement) || t === host) return;
+        if (t instanceof HTMLTextAreaElement || t.isContentEditable) schedulePassive();
+      },
+      true,
+    );
+  }
 
   document.addEventListener(
     'keydown',

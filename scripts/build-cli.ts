@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
@@ -33,6 +33,7 @@ try {
 // The text reader (scans and pictures). It runs in its own threads, so its worker script is bundled to a single file
 // that sits next to the engine builds and the language data. Nothing here is fetched at run time.
 const ocr = `${out}/ocr`;
+rmSync(ocr, { recursive: true, force: true }); // start clean so a file from an older build can never ship
 mkdirSync(`${ocr}/pdfjs-wasm`, { recursive: true });
 await build({
   entryPoints: ['node_modules/tesseract.js/src/worker-script/node/index.js'],

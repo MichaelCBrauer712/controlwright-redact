@@ -1,0 +1,89 @@
+import { maskTable, planTable, type TablePlan, type TableReport } from './columns.js';
+import { parseCsv, stringifyCsv } from './csv.js';
+import { maskText, type Overrides } from './mask.js';
+import { residualCheck, type Leftover } from './residual.js';
+import { Roster } from './roster.js';
+import type { CustomPattern, DetectOptions, Detector, EntityType, MaskResult } from './types.js';
+import { Vault, type VaultJson } from './vault.js';
+import { maskXlsx, planXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
+
+export interface SessionSettings {
+  strict: boolean;
+  maskAllDates: boolean;
+  firstNamesAlone: boolean;
+  guessNames: boolean;
+  allowlist: string[];
+  customPatterns: CustomPattern[];
+}
+
+/** One working session: a roster, a token vault and the settings. Everything stays in memory. */
+export class Session {
+  vault = new Vault();
+  roster = new Roster();
+  detectors: Detector[] = [];
+  /** Exact words the person asked to hide while reviewing a file. */
+  manualTerms: Array<{ text: string; type: EntityType }> = [];
+  settings: SessionSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, guessNames: true, allowlist: [], customPatterns: [] };
+
+  private snapshot: VaultJson | null = null;
+
+  /** Remember the vault as it is now, so a document can be re-scrubbed with different choices without wasting token numbers. */
+  checkpoint(): void {
+    this.snapshot = this.vault.toJSON();
+  }
+
+  rollback(): void {
+    if (this.snapshot) this.vault = Vault.fromJSON(this.snapshot);
+  }
+
+  setRoster(text: string): ReturnType<Roster['stats']> {
+    this.roster = Roster.parse(text);
+    return this.roster.stats();
+  }
+
+  private allAllow(): string[] {
+    return [...this.settings.allowlist, ...this.roster.allow];
+  }
+
+  options(): DetectOptions {
+    const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const manual: CustomPattern[] = this.manualTerms.map((m) => ({
+      name: 'Added by you',
+      regex: `(?<![\\p{L}\\p{N}])${esc(m.text.trim()).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`,
+      flags: 'giu',
+      type: m.type,
+      confidence: 1,
+    }));
+    return { roster: this.roster, detectors: this.detectors, ...this.settings, customPatterns: [...this.settings.customPatterns, ...manual] };
+  }
+
+  async scrubText(text: string, overrides: Overrides = {}): Promise<MaskResult & { leftovers: Leftover[] }> {
+    const res = await maskText(text, this.vault, this.options(), overrides);
+    return { ...res, leftovers: residualCheck(res.text, this.allAllow()) };
+  }
+
+  async planCsv(text: string): Promise<{ plan: TablePlan; rows: string[][] }> {
+    const table = parseCsv(text);
+    return { plan: await planTable(table.rows, this.options()), rows: table.rows };
+  }
+
+  async scrubCsv(text: string, plan?: TablePlan): Promise<{ text: string; plan: TablePlan; report: TableReport; leftovers: Leftover[] }> {
+    const table = parseCsv(text);
+    const usePlan = plan ?? (await planTable(table.rows, this.options()));
+    const { rows, report } = await maskTable(table.rows, usePlan, this.vault, this.options());
+    const out = stringifyCsv(rows, { delimiter: table.delimiter, newline: table.newline, bom: table.bom, trailingNewline: table.trailingNewline });
+    return { text: out, plan: usePlan, report, leftovers: residualCheck(out, this.allAllow()) };
+  }
+
+  async planXlsx(data: ArrayBuffer | Uint8Array): Promise<SheetPlan[]> {
+    return planXlsx(data, this.options());
+  }
+
+  async scrubXlsx(data: ArrayBuffer | Uint8Array, plans?: SheetPlan[]): Promise<{ buffer: Uint8Array<ArrayBuffer>; sheets: SheetResult[] }> {
+    return maskXlsx(data, this.vault, this.options(), plans);
+  }
+
+  restore(text: string): ReturnType<Vault['restore']> {
+    return this.vault.restore(text);
+  }
+}

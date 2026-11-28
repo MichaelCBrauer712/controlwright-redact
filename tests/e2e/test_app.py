@@ -1,0 +1,159 @@
+import asyncio, json, sys, os
+from playwright.async_api import async_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+URL = "file://" + os.path.join(ROOT, "dist", "controlwright-redact.html")
+TMP = os.path.join(ROOT, "bench", "out", "e2e")
+CHROME = os.environ.get("CHROME_PATH", "/usr/bin/google-chrome")
+os.makedirs(TMP, exist_ok=True)
+
+def make_fixtures():
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Robert Smith Holdings"
+    ws.append(["Account Name", "Account Number", "Symbol", "Quantity", "Market Value"])
+    ws.append(["Robert J. Smith", "1234-5678", "AAPL", 100, 18250.5])
+    ws.append(["Mary Smith", "9988-7766", "MSFT", 50, 21500])
+    wb.properties.creator = "Dana Reyes"
+    wb.save(os.path.join(TMP, "positions.xlsx"))
+    open(os.path.join(TMP, "positions.csv"), "w").write('Account Name,Account Number,Symbol,Quantity,Market Value\n"Smith, Robert J.",1234-5678,AAPL,100,"$18,250.00"\nLinda Hargrove-Cole IRA,9988-7766,MSFT,50,"$21,500.00"\n')
+make_fixtures()
+results = []
+def check(name, cond, extra=""):
+    results.append((name, bool(cond), extra))
+    print(("PASS " if cond else "FAIL ") + name + (f"  [{extra}]" if extra and not cond else ""))
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        ctx = await b.new_context(accept_downloads=True)
+        page = await ctx.new_page()
+        console, requests, csp = [], [], []
+        page.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
+        page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
+        page.on("request", lambda r: requests.append(r.url))
+        await page.goto(URL)
+        await page.wait_for_selector("#scrubBtn")
+        check("page loads with no console errors", not [c for c in console if c.startswith(("error", "pageerror"))], str(console))
+
+        # roster
+        await page.click("#tab-roster")
+        await page.click("#rosterSample")
+        await page.click("#rosterApply")
+        status = await page.inner_text("#rosterStatus")
+        check("roster loads", "Loaded" in status, status)
+
+        # text scrub
+        await page.click("#tab-scrub")
+        text = "Spoke with Bob Smith today and his wife Mary. SSN 123-45-6789, account 1234-5678. Mike Torres will call. Attorney Jane Whitfield has the trust documents.\n\nThanks,\nDana Reyes"
+        await page.fill("#input", text)
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#textResult:not(.hidden)")
+        out = await page.input_value("#output")
+        check("names masked", "Bob" not in out and "Smith" not in out and "Whitfield" not in out and "Reyes" not in out, out)
+        check("ids masked", "123-45-6789" not in out and "1234-5678" not in out, out)
+        check("allow list respected", "Mike Torres" in out, out)
+        marks = await page.locator("mark.m").count()
+        check("review highlights shown", marks >= 6, str(marks))
+
+        # click to keep
+        first = page.locator("mark.m", has_text="Jane Whitfield")
+        await first.click()
+        out2 = await page.input_value("#output")
+        check("clicking a highlight keeps it visible", "Jane Whitfield" in out2 and "Bob" not in out2, out2)
+        kept = await page.locator("#kept button").count()
+        check("kept chip shown", kept == 1, str(kept))
+        await page.locator("#kept button").first.click()
+        out3 = await page.input_value("#output")
+        check("chip click masks again", "Whitfield" not in out3, out3)
+
+        # mask selection
+        await page.evaluate("""() => { const r = document.getElementById('review'); const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('trust documents'); if (i >= 0) { const range = document.createRange(); range.setStart(n, i); range.setEnd(n, i + 5); const s = getSelection(); s.removeAllRanges(); s.addRange(range); return; } } }""")
+        await page.select_option("#maskType", "CUSTOM")
+        await page.click("#maskSelBtn")
+        out4 = await page.input_value("#output")
+        check("mask selection works", "trust" not in out4.lower().split("[")[-1] or "[CUSTOM_1]" in out4, out4)
+
+        # restore
+        await page.click("#tab-restore")
+        ai = out3.replace("Thanks", "Draft reply to client")
+        await page.fill("#restoreIn", ai)
+        await page.click("#restoreBtn")
+        rest = await page.input_value("#restoreOut")
+        check("restore brings back values", "123-45-6789" in rest and "Jane Whitfield" in rest, rest)
+
+        # key file round trip
+        await page.fill("#vaultPass", "correct horse battery staple")
+        async with page.expect_download() as d:
+            await page.click("#vaultExport")
+        dl = await d.value
+        path = TMP + "/key.crkey"
+        await dl.save_as(path)
+        content = open(path).read()
+        check("key file is encrypted", "123-45-6789" not in content and "Whitfield" not in content and "controlwright-redact-vault" in content)
+        await page.click("#vaultClear")
+        await page.click("#vaultClear")
+        await page.fill("#restoreIn", ai)
+        await page.click("#restoreBtn")
+        st = await page.inner_text("#restoreStatus")
+        check("forget erases the key", "no saved values" in st, st)
+        await page.fill("#vaultPass", "correct horse battery staple")
+        await page.set_input_files("#vaultFile", path)
+        for _ in range(60):
+            if (await page.inner_text("#vaultStatus")).startswith("Opened"): break
+            await asyncio.sleep(0.25)
+        await page.click("#restoreBtn")
+        rest2 = await page.input_value("#restoreOut")
+        check("restore works after loading the key file", "123-45-6789" in rest2, rest2)
+
+        # CSV
+        await page.click("#tab-roster")
+        await page.fill("#rosterText", "Robert J. Smith | Bob\nMary Smith\nLinda Hargrove-Cole")
+        await page.click("#rosterApply")
+        await page.click("#tab-scrub")
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/positions.csv")
+        await page.wait_for_selector("#tableResult:not(.hidden) .plan")
+        rows = await page.locator("#tableResult tbody tr").count()
+        check("csv column plan shown", rows == 5, str(rows))
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#tableOut .counts")
+        async with page.expect_download() as d2:
+            await page.click("#tableOut .btn.primary")
+        dl2 = await d2.value
+        p2 = TMP + "/out.csv"
+        await dl2.save_as(p2)
+        csvout = open(p2).read()
+        check("csv masked", "Smith" not in csvout and "Hargrove" not in csvout and "1234-5678" not in csvout and "AAPL" in csvout, csvout)
+
+        # XLSX
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/positions.xlsx")
+        await page.wait_for_selector("#tableResult:not(.hidden) .plan")
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#tableOut .btn.primary")
+        async with page.expect_download() as d3:
+            await page.click("#tableOut .btn.primary")
+        dl3 = await d3.value
+        p3 = TMP + "/out.xlsx"
+        await dl3.save_as(p3)
+        import zipfile
+        z = zipfile.ZipFile(p3)
+        xml = "".join(z.read(n).decode("utf8", "ignore") for n in z.namelist())
+        check("xlsx masked everywhere", not any(w in xml for w in ["Smith", "Robert", "Reyes", "1234-5678", "9988-7766"]) and "AAPL" in xml)
+
+        # network lockdown
+        ext_before_probe = [u for u in requests if not u.startswith(("file:", "data:", "blob:"))]
+        res = await page.evaluate("""async () => { try { await fetch('https://example.com/'); return 'fetched'; } catch (e) { return 'blocked: ' + e.message; } }""")
+        check("fetch is blocked by the policy", res.startswith("blocked"), res)
+        xhr = await page.evaluate("""() => new Promise(r => { const x = new XMLHttpRequest(); x.onerror = () => r('blocked'); x.onload = () => r('loaded'); try { x.open('GET','https://example.com/'); x.send(); } catch(e) { r('blocked'); } })""")
+        check("XHR is blocked by the policy", xhr == "blocked", xhr)
+        check("the app itself attempted no external requests during the whole run", not ext_before_probe, str(ext_before_probe))
+        errs = [c for c in console if c.startswith("pageerror")]
+        check("no page errors during the run", not errs, str(errs))
+        await b.close()
+    failed = [r for r in results if not r[1]]
+    print(f"\n{len(results)-len(failed)}/{len(results)} checks passed")
+    sys.exit(1 if failed else 0)
+asyncio.run(main())

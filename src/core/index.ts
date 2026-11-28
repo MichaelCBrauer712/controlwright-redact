@@ -1,0 +1,10 @@
+export * from './types.js';
+export { Session, type SessionSettings } from './session.js';
+export { Roster } from './roster.js';
+export { Vault } from './vault.js';
+export { detect, resolveOverlaps } from './detect.js';
+export { maskText, applySpans, type Overrides } from './mask.js';
+export { residualCheck, type Leftover } from './residual.js';
+export { parseCsv, stringifyCsv } from './csv.js';
+export { planTable, maskTable, classifyHeader, detectHeaderRow, type TablePlan, type ColumnPlan, type TableReport, type ColumnAction } from './columns.js';
+export { planXlsx, maskXlsx, type SheetPlan, type SheetResult } from './xlsx.js';

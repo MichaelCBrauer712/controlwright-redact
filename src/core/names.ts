@@ -1,0 +1,211 @@
+import { COMMON_WORDS, FIRST_NAMES, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
+import { tokenize, type Token } from './normalize.js';
+import type { Span } from './types.js';
+
+const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
+const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc']);
+
+function nameLike(t: Token): boolean {
+  return (t.shape === 'title' || t.shape === 'upper') && !COMMON_WORDS.has(t.fold) && !isOrgWord(t.fold);
+}
+
+function sameLine(text: string, a: Token, b: Token): boolean {
+  return /^[ \t]+$/.test(text.slice(a.end, b.start));
+}
+
+function readName(text: string, tokens: Token[], from: number, max = 3): number {
+  // Returns the index of the last token in a run of name like tokens starting at `from`, or -1.
+  let last = -1;
+  for (let k = from; k < tokens.length && k < from + max; k++) {
+    const t = tokens[k];
+    if (k > from && !sameLine(text, tokens[k - 1], t)) break;
+    if (k > from && isSuffixWord(t.fold)) {
+      last = k;
+      break;
+    }
+    if (t.initial) {
+      if (k === from) break;
+      last = k;
+      continue;
+    }
+    if (!nameLike(t)) break;
+    last = k;
+  }
+  return last;
+}
+
+/** Names the roster cannot know: salutations, titles, signatures, trusts, and first name plus surname pairs. */
+export function detectNames(text: string, opts: { strict?: boolean } = {}): Span[] {
+  const tokens = tokenize(text);
+  const out: Span[] = [];
+  const taken = new Array<boolean>(tokens.length).fill(false);
+  const push = (a: number, b: number, confidence: number, source: Span['source'], reason: string) => {
+    for (let k = a; k <= b; k++) taken[k] = true;
+    const start = tokens[a].start;
+    const end = tokens[b].end;
+    const slice = text.slice(start, end);
+    out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason });
+  };
+
+  // Titles: Mr. Smith, Dr. Jane Doe
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i];
+    if (!isTitleWord(t.fold) || (t.shape !== 'title' && t.shape !== 'upper')) continue;
+    let nameStart = i + 1;
+    // Skip the period after the title
+    if (!sameLine(text, t, tokens[nameStart]) && !/^\.[ \t]+$/.test(text.slice(t.end, tokens[nameStart].start))) continue;
+    const last = readName(text, tokens, nameStart);
+    if (last >= 0 && !taken[nameStart]) push(nameStart, last, 0.85, 'context', `Name after the title ${t.text}`);
+  }
+
+  // Salutations and introductions
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i];
+    const next = tokens[i + 1];
+    const between = text.slice(t.end, next.start);
+    const strong = STRONG_PREFIX.has(t.fold) && /^[ \t]*:?[ \t]*$/.test(between);
+    const weak = WEAK_PREFIX.has(t.fold) && /^[ \t]*:?[ \t]+$/.test(between);
+    if (!strong && !weak) continue;
+    if (taken[i + 1]) continue;
+    const prevChar = text[t.start - 1];
+    if (t.shape === 'lower' && prevChar && !/\s/.test(prevChar)) continue;
+    const last = readName(text, tokens, i + 1);
+    if (last < 0) continue;
+    const firstTok = tokens[i + 1];
+    if (weak && !FIRST_NAMES.has(firstTok.fold) && last === i + 1) {
+      // A single unknown word after "Hi" is only a name if it is followed by punctuation.
+      if (!/^[ \t]*[,!:]/.test(text.slice(firstTok.end, firstTok.end + 3))) continue;
+    }
+    push(i + 1, last, strong ? 0.8 : 0.65, 'context', `Name after "${t.text}"`);
+  }
+
+  // Phrases that introduce a person: "Spoke with", "Met with", "Call with", "Prepared for"
+  const phrase = /\b(?:spoke\s+(?:with|to)|met\s+with|meeting\s+with|call\s+with|talked\s+(?:to|with)|prepared\s+for|c\/o|per|emailed|called|texted)\s+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i]) continue;
+    const t = tokens[i];
+    if (!nameLike(t) && !t.initial) continue;
+    const lead = text.slice(Math.max(0, t.start - 24), t.start);
+    const m = phrase.exec(lead);
+    if (!m) continue;
+    const last = readName(text, tokens, i);
+    if (last >= 0) push(i, last, FIRST_NAMES.has(t.fold) || last > i ? 0.7 : 0.55, 'context', `Name after "${m[0].trim()}"`);
+  }
+
+  // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"
+  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i]) continue;
+    const t = tokens[i];
+    if (!nameLike(t)) continue;
+    if (!role.test(text.slice(Math.max(0, t.start - 56), t.start))) continue;
+    const last = readName(text, tokens, i);
+    if (last >= 0) push(i, last, 0.72, 'context', 'Name after a role such as CPA, attorney or family member');
+  }
+
+  // Two capitalised words after a word that usually introduces a person: "talk to Brian Foster", "cc Dana Reyes"
+  const prep = /(?:\bwith|\bto|\bcc|\bbcc|\bask|\basked|\btell|\btold|\bemail|\bcall|\btext|\bvia|\bper|\bfrom|\band|\bor|\bjoining|\bdiscussed|\bincluding|\binvited?|\badded?|\bthanks\s+to)[ \t]+$/i;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (taken[i] || taken[i + 1]) continue;
+    const t = tokens[i];
+    if (!nameLike(t) || t.initial || t.shape !== 'title' || t.fold.length < 2 || !sameLine(text, t, tokens[i + 1])) continue;
+    if (!prep.test(text.slice(Math.max(0, t.start - 14), t.start))) continue;
+    const last = readName(text, tokens, i);
+    if (last <= i || tokens.slice(i, last + 1).some((x) => x.shape !== 'title' && !x.initial)) continue;
+    push(i, last, FIRST_NAMES.has(t.fold) ? 0.6 : 0.5, 'context', 'Two capitalised words after a word that introduces a person');
+  }
+
+  if (opts.strict) {
+    // Strict mode: any two capitalised words in the middle of a sentence may be a name.
+    for (let i = 1; i < tokens.length - 1; i++) {
+      if (taken[i] || taken[i + 1]) continue;
+      const t = tokens[i];
+      if (!nameLike(t) || t.initial || !sameLine(text, t, tokens[i + 1])) continue;
+      const before = text.slice(0, t.start).replace(/[ \t]+$/, '');
+      if (before === '' || /[.!?:\n]$/.test(before)) continue;
+      const last = readName(text, tokens, i);
+      if (last <= i) continue;
+      push(i, last, 0.4, 'context', 'Two capitalised words in a sentence (strict mode)');
+    }
+  }
+
+  // Signatures: a closing word, then a short line of capitalised words
+  const closing = /(?:thanks|thank you|regards|best regards|kind regards|warm regards|best|sincerely|cheers|respectfully|thanks again)[,!.]?[ \t]*\r?\n+[ \t]*$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i]) continue;
+    const t = tokens[i];
+    if (!nameLike(t)) continue;
+    const lead = text.slice(Math.max(0, t.start - 40), t.start);
+    if (!closing.test(lead)) continue;
+    const last = readName(text, tokens, i);
+    if (last < 0) continue;
+    const lineEnd = text.indexOf('\n', tokens[last].end);
+    const rest = text.slice(tokens[last].end, lineEnd === -1 ? undefined : lineEnd);
+    if (/\S/.test(rest) && !/^[ \t]*[,|<(-]/.test(rest)) continue;
+    push(i, last, 0.7, 'context', 'Name in an email signature');
+  }
+
+  // Trusts and households: "The Smith Family Revocable Trust", "Jones Household", "Estate of Mary Smith"
+  const trustWords = new Set(['family', 'revocable', 'irrevocable', 'living', 'joint', 'charitable', 'testamentary', 'grantor', 'insurance', 'dynasty', 'marital', 'bypass', 'qtip', 'gst', 'education', 'special', 'needs', 'credit', 'shelter']);
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (!isOrgWord(t.fold) || !['trust', 'household', 'foundation'].includes(t.fold)) continue;
+    if (t.shape === 'lower') continue;
+    let s = i;
+    let sawName = false;
+    while (s - 1 >= 0 && sameLine(text, tokens[s - 1], tokens[s])) {
+      const p = tokens[s - 1];
+      if (trustWords.has(p.fold) && p.shape !== 'lower') {
+        s--;
+        continue;
+      }
+      if (nameLike(p) || (p.initial && sawName)) {
+        sawName = true;
+        s--;
+        if (i - s > 6) break;
+        continue;
+      }
+      break;
+    }
+    if (!sawName) continue;
+    // Drop leading generic words that came before the distinctive name
+    let first = s;
+    while (first < i && (trustWords.has(tokens[first].fold) || tokens[first].fold === 'the')) first++;
+    if (first >= i) continue;
+    if (tokens[first].fold === 'the') first++;
+    if (taken[first]) continue;
+    for (let k = first; k <= i; k++) taken[k] = true;
+    const slice = text.slice(tokens[first].start, tokens[i].end);
+    out.push({ start: tokens[first].start, end: tokens[i].end, type: 'TRUST', source: 'context', confidence: 0.75, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' '), reason: 'Trust or household name' });
+  }
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (tokens[i].fold === 'estate' && tokens[i + 1].fold === 'of' && tokens[i].shape !== 'lower' && i + 2 < tokens.length) {
+      const last = readName(text, tokens, i + 2);
+      if (last >= 0) push(i + 2, last, 0.8, 'context', 'Name after "Estate of"');
+    }
+  }
+
+  // Gazetteer: a known first name followed by a surname like word
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (taken[i]) continue;
+    const t = tokens[i];
+    if (!(t.shape === 'title' || t.shape === 'upper') || !FIRST_NAMES.has(t.fold)) continue;
+    if (COMMON_WORDS.has(t.fold) && !opts.strict) continue;
+    // Skip the start of a sentence unless the pair is clearly a name
+    let j = i + 1;
+    if (!sameLine(text, t, tokens[j])) continue;
+    // Optional middle initial
+    if (tokens[j].initial && j + 1 < tokens.length && sameLine(text, tokens[j], tokens[j + 1])) j++;
+    const s = tokens[j];
+    if (!nameLike(s) || s.initial || taken[j]) continue;
+    if (isTitleWord(s.fold) || s.fold.length < 2) continue;
+    let end = j;
+    // Allow a double barrelled or three part name, e.g. Mary Ann Smith
+    const n = tokens[j + 1];
+    if (n && sameLine(text, s, n) && nameLike(n) && !n.initial && FIRST_NAMES.has(s.fold) && !taken[j + 1]) end = j + 1;
+    push(i, end, 0.55, 'gazetteer', 'Common first name followed by a capitalised word');
+    i = end;
+  }
+
+  return out;
+}

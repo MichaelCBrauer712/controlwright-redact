@@ -1,0 +1,9 @@
+Copyright (c) 2026 Controlwright LLC. All rights reserved.
+
+This software and its source code are proprietary and confidential property of
+Controlwright LLC. No license is granted to copy, modify, distribute, sublicense,
+host, or use this software, in whole or in part, without a written agreement
+signed by Controlwright LLC.
+
+Third party components included in the shipped application keep their own
+licenses. See docs/THIRD_PARTY.md.

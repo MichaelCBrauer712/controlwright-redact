@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--CSP-->
+<title>Controlwright Redact</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">CR</span>
+    <div>
+      <h1>Controlwright Redact</h1>
+      <p class="tag">Mask client data before it goes into an AI tool. Put it back afterward.</p>
+    </div>
+  </div>
+  <div class="privacy" id="privacy">
+    <span class="dot" aria-hidden="true"></span>
+    <span>Runs only in this browser tab. Nothing is uploaded or saved. The page is blocked from making network requests.</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" id="tab-scrub" aria-selected="true" data-tab="scrub">1. Scrub</button>
+  <button role="tab" id="tab-roster" aria-selected="false" data-tab="roster">Client list <span class="chip" id="rosterChip">none</span></button>
+  <button role="tab" id="tab-restore" aria-selected="false" data-tab="restore">2. Restore</button>
+  <button role="tab" id="tab-settings" aria-selected="false" data-tab="settings">Settings</button>
+</nav>
+
+<main>
+<!-- SCRUB -->
+<section id="panel-scrub" class="panel">
+  <div class="row between">
+    <h2>Text or file to scrub</h2>
+    <div class="row gap">
+      <label class="btn secondary" for="fileInput">Open CSV, XLSX or text file</label>
+      <input type="file" id="fileInput" class="hidden" accept=".csv,.tsv,.txt,.md,.xlsx">
+      <button class="btn secondary" id="clearBtn" type="button">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="10" spellcheck="false" placeholder="Paste meeting notes, an email, or a custodian export here. Or open a CSV or XLSX file."></textarea>
+  <div class="row gap wrap">
+    <button class="btn primary" id="scrubBtn" type="button">Scrub</button>
+    <span id="status" class="muted" role="status"></span>
+  </div>
+
+  <div id="textResult" class="hidden">
+    <div class="counts" id="counts"></div>
+    <div class="grid2">
+      <div>
+        <h3>Review <span class="muted small">Click a highlighted item to leave it visible. Select any text and press Mask selection to hide it.</span></h3>
+        <div id="review" class="review" tabindex="0"></div>
+        <div class="row gap wrap tools">
+          <select id="maskType" aria-label="Type for selected text">
+            <option value="NAME">Name</option>
+            <option value="TRUST">Trust</option>
+            <option value="ACCOUNT">Account</option>
+            <option value="SSN">SSN</option>
+            <option value="EMAIL">Email</option>
+            <option value="PHONE">Phone</option>
+            <option value="ADDRESS">Address</option>
+            <option value="DOB">Birth date</option>
+            <option value="CUSTOM">Other</option>
+          </select>
+          <button class="btn secondary" id="maskSelBtn" type="button">Mask selection</button>
+        </div>
+        <div id="kept" class="kept hidden"></div>
+      </div>
+      <div>
+        <h3>Scrubbed text <span class="muted small">Paste this into the AI tool.</span></h3>
+        <textarea id="output" rows="12" readonly spellcheck="false"></textarea>
+        <div class="row gap wrap tools">
+          <button class="btn primary" id="copyBtn" type="button">Copy scrubbed text</button>
+          <button class="btn secondary" id="saveTxtBtn" type="button">Download .txt</button>
+        </div>
+      </div>
+    </div>
+    <div id="leftovers" class="leftovers hidden"></div>
+  </div>
+
+  <div id="tableResult" class="hidden"></div>
+</section>
+
+<!-- ROSTER -->
+<section id="panel-roster" class="panel hidden">
+  <h2>Client list</h2>
+  <p>Paste your clients and households, one per line. The tool finds them in any text, including nicknames, misspellings, "Smith, Robert" order and possessives. It is the most accurate way to hide names.</p>
+  <div class="row gap wrap">
+    <label class="btn secondary" for="rosterFile">Load a CSV or text file</label>
+    <input type="file" id="rosterFile" class="hidden" accept=".csv,.txt,.tsv">
+    <button class="btn secondary" id="rosterSample" type="button">Insert example</button>
+  </div>
+  <textarea id="rosterText" rows="14" spellcheck="false" placeholder="Robert J. Smith | Bob
+Mary Smith
+The Smith Family Revocable Trust
+ACCOUNT: 1234-5678
+EMAIL: bob.smith@example.com
+ALLOW: Mike Torres"></textarea>
+  <div class="row gap wrap">
+    <button class="btn primary" id="rosterApply" type="button">Use this list</button>
+    <span id="rosterStatus" class="muted" role="status"></span>
+  </div>
+  <details>
+    <summary>Formats that work</summary>
+    <ul class="help">
+      <li><code>Robert J. Smith</code> one person per line.</li>
+      <li><code>Robert J. Smith | Bob, Bobby</code> add aliases after a bar.</li>
+      <li><code>Robert and Mary Smith</code> couples become two people.</li>
+      <li><code>The Smith Family Revocable Trust</code> trusts and companies.</li>
+      <li><code>ACCOUNT: 1234-5678</code>, <code>SSN: 123-45-6789</code>, <code>EMAIL: a@b.com</code>, <code>PHONE: 239-555-0147</code> exact values to hide.</li>
+      <li><code>ALLOW: Mike Torres</code> people or firms that must never be hidden, such as you or your staff.</li>
+      <li>A CSV with a header row such as First Name, Last Name, Account Number also works.</li>
+    </ul>
+  </details>
+  <p class="muted small">The list stays in this tab's memory. Closing the tab erases it.</p>
+</section>
+
+<!-- RESTORE -->
+<section id="panel-restore" class="panel hidden">
+  <h2>Put the real values back</h2>
+  <p>Paste the AI's answer. Every token such as <code>[NAME_1]</code> is swapped for the original. Tokens the AI changed slightly are still found.</p>
+  <textarea id="restoreIn" rows="9" spellcheck="false" placeholder="Paste the AI response here."></textarea>
+  <div class="row gap wrap">
+    <button class="btn primary" id="restoreBtn" type="button">Restore</button>
+    <span id="restoreStatus" class="muted" role="status"></span>
+  </div>
+  <textarea id="restoreOut" rows="9" readonly spellcheck="false"></textarea>
+  <div class="row gap wrap">
+    <button class="btn secondary" id="restoreCopy" type="button">Copy restored text</button>
+  </div>
+
+  <h3>Saved key file</h3>
+  <p class="muted">The key that maps tokens back to real values lives only in this tab. To restore tomorrow, save it as an encrypted file now. Without your passphrase the file is unreadable, and nobody can recover it for you.</p>
+  <div class="row gap wrap">
+    <input type="password" id="vaultPass" placeholder="Passphrase (12 or more characters)" autocomplete="new-password" aria-label="Passphrase">
+    <button class="btn secondary" id="vaultExport" type="button">Save encrypted key file</button>
+    <label class="btn secondary" for="vaultFile">Open key file</label>
+    <input type="file" id="vaultFile" class="hidden" accept=".json,.crkey">
+    <button class="btn secondary" id="vaultClear" type="button">Forget everything in this tab</button>
+  </div>
+  <p id="vaultStatus" class="muted" role="status"></p>
+</section>
+
+<!-- SETTINGS -->
+<section id="panel-settings" class="panel hidden">
+  <h2>Settings</h2>
+  <div class="settings">
+    <label><input type="checkbox" id="optGuess" checked> Guess names that are not on the client list (titles, greetings, signatures, first name plus surname)</label>
+    <label><input type="checkbox" id="optFirst" checked> Hide client first names on their own, such as "Bob"</label>
+    <label><input type="checkbox" id="optDates"> Hide every date, not only birth dates</label>
+    <label><input type="checkbox" id="optStrict"> Strict mode: hide more when unsure, and match the last four digits of accounts. Expect extra masks to review.</label>
+  </div>
+  <h3>Never hide these</h3>
+  <p class="muted small">One per line. Custodians and common firms are already included.</p>
+  <textarea id="optAllow" rows="4" spellcheck="false" placeholder="Your own name&#10;Your firm"></textarea>
+  <h3>Custom patterns</h3>
+  <p class="muted small">One per line as <code>Label | regular expression</code>, for example <code>Client ID | CL-\d{6}</code>.</p>
+  <textarea id="optCustom" rows="3" spellcheck="false" placeholder="Client ID | CL-\d{6}"></textarea>
+  <div class="row gap"><button class="btn primary" id="settingsApply" type="button">Save settings</button><span id="settingsStatus" class="muted" role="status"></span></div>
+</section>
+</main>
+
+<footer>
+  <p>Controlwright Redact finds personal data by rules, a client list and patterns. It is a strong first pass, not a guarantee. Always read the scrubbed text before you send it anywhere. <span class="muted">Version <span id="ver"></span></span></p>
+</footer>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

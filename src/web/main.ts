@@ -1,0 +1,501 @@
+import { Session, Vault, parseCsv, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan } from '../core/index.js';
+
+declare const __VERSION__: string;
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`Missing element #${id}`);
+  return e as T;
+};
+
+type Child = Node | string | null | undefined;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') node.className = String(v);
+    else if (k === 'text') node.textContent = String(v);
+    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v as EventListener);
+    else node.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of children) if (c !== null && c !== undefined) node.append(c);
+  return node;
+}
+
+const session = new Session();
+$('ver').textContent = __VERSION__;
+
+/* ---------- tabs ---------- */
+const TABS = ['scrub', 'roster', 'restore', 'settings'];
+function showTab(name: string): void {
+  for (const t of TABS) {
+    $(`panel-${t}`).classList.toggle('hidden', t !== name);
+    $(`tab-${t}`).setAttribute('aria-selected', String(t === name));
+  }
+}
+for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => showTab(t));
+
+/* ---------- helpers ---------- */
+function setStatus(id: string, msg: string, tone: 'ok' | 'warn' | 'bad' | '' = ''): void {
+  const e = $(id);
+  e.textContent = msg;
+  e.style.color = tone ? `var(--${tone})` : '';
+}
+
+async function copy(text: string, statusId: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus(statusId, 'Copied.', 'ok');
+  } catch {
+    const ta = el('textarea');
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    setStatus(statusId, ok ? 'Copied.' : 'Copy was blocked. Select the text and copy it by hand.', ok ? 'ok' : 'warn');
+  }
+}
+
+function download(name: string, data: BlobPart, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+const baseName = (n: string) => n.replace(/\.[^.]+$/, '');
+const MAX_BYTES = 40 * 1024 * 1024;
+
+/* ---------- roster ---------- */
+function applyRoster(): void {
+  const stats = session.setRoster(($('rosterText') as HTMLTextAreaElement).value);
+  const bits = [`${stats.people} ${stats.people === 1 ? 'person' : 'people'}`];
+  if (stats.orgs) bits.push(`${stats.orgs} ${stats.orgs === 1 ? 'trust or company' : 'trusts or companies'}`);
+  if (stats.ids) bits.push(`${stats.ids} account or ID values`);
+  if (stats.allow) bits.push(`${stats.allow} never hide`);
+  const total = stats.people + stats.orgs + stats.ids;
+  setStatus('rosterStatus', total ? `Loaded: ${bits.join(', ')}.` : 'The list is empty. Names will be found by patterns and context only.', total ? 'ok' : 'warn');
+  const chip = $('rosterChip');
+  chip.textContent = total ? `${stats.people + stats.orgs} loaded` : 'none';
+  chip.classList.toggle('ok', total > 0);
+  void rerun();
+}
+$('rosterApply').addEventListener('click', applyRoster);
+$('rosterFile').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  if (!f) return;
+  ($('rosterText') as HTMLTextAreaElement).value = await f.text();
+  (e.target as HTMLInputElement).value = '';
+  applyRoster();
+});
+$('rosterSample').addEventListener('click', () => {
+  ($('rosterText') as HTMLTextAreaElement).value = ['Robert J. Smith | Bob', 'Mary Smith', 'Linda Hargrove-Cole', 'The Smith Family Revocable Trust', 'ACCOUNT: 1234-5678', 'EMAIL: bob.smith@example.com', 'ALLOW: Mike Torres'].join('\n');
+});
+
+/* ---------- settings ---------- */
+function applySettings(): void {
+  const s = session.settings;
+  s.guessNames = ($('optGuess') as HTMLInputElement).checked;
+  s.firstNamesAlone = ($('optFirst') as HTMLInputElement).checked;
+  s.maskAllDates = ($('optDates') as HTMLInputElement).checked;
+  s.strict = ($('optStrict') as HTMLInputElement).checked;
+  s.allowlist = ($('optAllow') as HTMLTextAreaElement).value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const custom: typeof s.customPatterns = [];
+  const bad: string[] = [];
+  for (const line of ($('optCustom') as HTMLTextAreaElement).value.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    const bar = t.indexOf('|');
+    if (bar < 0) {
+      bad.push(t);
+      continue;
+    }
+    const name = t.slice(0, bar).trim();
+    const regex = t.slice(bar + 1).trim();
+    try {
+      new RegExp(regex, 'g');
+      custom.push({ name, regex, type: 'CUSTOM' });
+    } catch {
+      bad.push(t);
+    }
+  }
+  s.customPatterns = custom;
+  setStatus('settingsStatus', bad.length ? `Saved, but ${bad.length} pattern line(s) were skipped because they are not valid: ${bad.join('; ')}` : 'Saved.', bad.length ? 'warn' : 'ok');
+  void rerun();
+}
+$('settingsApply').addEventListener('click', applySettings);
+
+/* ---------- scrub: text ---------- */
+type FileDoc =
+  | { kind: 'csv'; name: string; text: string; plan: TablePlan; rows: string[][] }
+  | { kind: 'xlsx'; name: string; data: Uint8Array; plans: SheetPlan[] };
+
+let fileDoc: FileDoc | null = null;
+let lastText: string | null = null;
+let overrides: Overrides = { keep: [], mask: [] };
+let runToken = 0;
+const input = $('input') as HTMLTextAreaElement;
+const TYPE_LABEL: Record<string, string> = { NAME: 'Names', TRUST: 'Trusts', SSN: 'SSNs', EIN: 'EINs', ACCOUNT: 'Accounts', ROUTING: 'Routing numbers', CARD: 'Cards', EMAIL: 'Emails', PHONE: 'Phones', DOB: 'Birth dates', DATE: 'Dates', ADDRESS: 'Addresses', CUSTOM: 'Other' };
+
+input.addEventListener('input', () => {
+  if (fileDoc) {
+    fileDoc = null;
+    $('tableResult').classList.add('hidden');
+    input.readOnly = false;
+  }
+});
+
+$('scrubBtn').addEventListener('click', async () => {
+  if (fileDoc) {
+    await runFile();
+    return;
+  }
+  const text = input.value;
+  if (!text.trim()) {
+    setStatus('status', 'Paste some text or open a file first.', 'warn');
+    return;
+  }
+  if (text !== lastText) {
+    session.checkpoint();
+    overrides = { keep: [], mask: [] };
+    lastText = text;
+  }
+  await runText();
+});
+
+async function runText(): Promise<void> {
+  const my = ++runToken;
+  const text = input.value;
+  setStatus('status', 'Working…');
+  session.rollback();
+  const res = await session.scrubText(text, overrides);
+  if (my !== runToken) return;
+  $('tableResult').classList.add('hidden');
+  $('textResult').classList.remove('hidden');
+  ($('output') as HTMLTextAreaElement).value = res.text;
+
+  const review = $('review');
+  review.replaceChildren();
+  let pos = 0;
+  for (const sp of res.spans) {
+    if (sp.start > pos) review.append(text.slice(pos, sp.start));
+    const m = el('mark', { class: `m t-${sp.type}${sp.confidence < 0.7 ? ' lo' : ''}`, title: `${sp.reason ?? sp.type} (${sp.token}). Click to leave this visible.`, tabindex: 0, role: 'button' }, sp.original);
+    const keep = () => {
+      overrides.keep = [...(overrides.keep ?? []), sp.original];
+      void runText();
+    };
+    m.addEventListener('click', keep);
+    m.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') {
+        e.preventDefault();
+        keep();
+      }
+    });
+    review.append(m);
+    pos = sp.end;
+  }
+  if (pos < text.length) review.append(text.slice(pos));
+
+  const counts = $('counts');
+  counts.replaceChildren();
+  const total = res.spans.length;
+  counts.append(el('span', { class: 'chip ok', text: `${total} masked` }));
+  for (const [t, n] of Object.entries(res.counts)) counts.append(el('span', { class: 'chip', text: `${TYPE_LABEL[t] ?? t}: ${n}` }));
+
+  const kept = $('kept');
+  kept.replaceChildren();
+  const chips: Node[] = [];
+  (overrides.keep ?? []).forEach((k, i) => chips.push(el('button', { type: 'button', title: 'Hide this again', onclick: () => { overrides.keep!.splice(i, 1); void runText(); } }, `Visible: ${k} ✕`)));
+  (overrides.mask ?? []).forEach((m, i) => chips.push(el('button', { type: 'button', title: 'Stop hiding this', onclick: () => { overrides.mask!.splice(i, 1); void runText(); } }, `Hidden by you: ${m.text} ✕`)));
+  kept.classList.toggle('hidden', chips.length === 0);
+  for (const c of chips) kept.append(c);
+
+  renderLeftovers($('leftovers'), res.leftovers, (t, type) => {
+    overrides.mask = [...(overrides.mask ?? []), { text: t, type }];
+    void runText();
+  });
+  setStatus('status', total ? 'Review the highlights, then copy the scrubbed text.' : 'Nothing was found to mask. Check the text and your client list.', total ? 'ok' : 'warn');
+}
+
+function renderLeftovers(box: HTMLElement, leftovers: Array<{ text: string; reason: string; severity: 'high' | 'low' }>, onMask: (text: string, type: EntityType) => void): void {
+  box.replaceChildren();
+  if (!leftovers.length) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  box.append(el('h3', { text: `Check these ${leftovers.length} before you send` }), el('p', { class: 'muted small', text: 'These words are still visible and might be names or numbers that were missed.' }));
+  const seen = new Set<string>();
+  const ul = el('ul');
+  for (const l of leftovers) {
+    const key = l.text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ul.append(
+      el(
+        'li',
+        {},
+        el('strong', { text: l.text }),
+        ` ${l.reason} `,
+        el('button', { type: 'button', onclick: () => onMask(l.text, /@/.test(l.text) ? 'EMAIL' : /\d/.test(l.text) ? 'ACCOUNT' : 'NAME') }, 'Mask it'),
+      ),
+    );
+  }
+  box.append(ul);
+}
+
+$('maskSelBtn').addEventListener('click', () => {
+  const sel = window.getSelection();
+  const review = $('review');
+  const text = sel?.toString().trim() ?? '';
+  if (!sel || !text || !sel.anchorNode || !review.contains(sel.anchorNode)) {
+    setStatus('status', 'Select some text in the review box first.', 'warn');
+    return;
+  }
+  const type = ($('maskType') as HTMLSelectElement).value as EntityType;
+  overrides.mask = [...(overrides.mask ?? []), { text, type }];
+  overrides.keep = (overrides.keep ?? []).filter((k) => k.toLowerCase() !== text.toLowerCase());
+  sel.removeAllRanges();
+  void runText();
+});
+
+$('copyBtn').addEventListener('click', () => void copy(($('output') as HTMLTextAreaElement).value, 'status'));
+$('saveTxtBtn').addEventListener('click', () => download('scrubbed.txt', ($('output') as HTMLTextAreaElement).value, 'text/plain'));
+$('clearBtn').addEventListener('click', () => {
+  input.value = '';
+  input.readOnly = false;
+  fileDoc = null;
+  lastText = null;
+  overrides = { keep: [], mask: [] };
+  $('textResult').classList.add('hidden');
+  $('tableResult').classList.add('hidden');
+  setStatus('status', '');
+});
+
+async function rerun(): Promise<void> {
+  if (fileDoc) return; // The person presses Mask again after changing a table.
+  if (lastText !== null && input.value === lastText && !$('textResult').classList.contains('hidden')) await runText();
+}
+
+/* ---------- scrub: files ---------- */
+$('fileInput').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  if (f.size > MAX_BYTES) {
+    setStatus('status', 'That file is larger than 40 MB. Split it first.', 'bad');
+    return;
+  }
+  setStatus('status', 'Reading the file…');
+  try {
+    const lower = f.name.toLowerCase();
+    if (lower.endsWith('.xlsx')) {
+      session.checkpoint();
+      session.manualTerms = [];
+      const data = new Uint8Array(await f.arrayBuffer());
+      const plans = await session.planXlsx(data);
+      fileDoc = { kind: 'xlsx', name: f.name, data, plans };
+      input.value = `[${f.name} is loaded. Check the column choices below, then press Scrub.]`;
+      input.readOnly = true;
+    } else if (lower.endsWith('.csv') || lower.endsWith('.tsv')) {
+      session.checkpoint();
+      session.manualTerms = [];
+      const text = await f.text();
+      const { plan, rows } = await session.planCsv(text);
+      fileDoc = { kind: 'csv', name: f.name, text, plan, rows };
+      input.value = rows.length > 400 ? text.split('\n').slice(0, 400).join('\n') + '\n…' : text;
+      input.readOnly = true;
+    } else {
+      input.value = await f.text();
+      input.readOnly = false;
+      fileDoc = null;
+      $('tableResult').classList.add('hidden');
+      setStatus('status', 'Loaded. Press Scrub.');
+      return;
+    }
+    $('textResult').classList.add('hidden');
+    lastText = null;
+    renderPlans();
+    setStatus('status', 'Check what each column will do, then press Scrub.', 'ok');
+  } catch (err) {
+    fileDoc = null;
+    setStatus('status', `Could not read that file: ${(err as Error).message}`, 'bad');
+  }
+});
+
+const ACTIONS: Array<[ColumnAction, string]> = [['mask', 'Mask every value'], ['keep', 'Keep (numbers and securities)'], ['scan', 'Scan for personal data']];
+const COL_TYPES: Array<[EntityType, string]> = [['NAME', 'Name'], ['ACCOUNT', 'Account'], ['SSN', 'SSN or tax ID'], ['EIN', 'EIN'], ['EMAIL', 'Email'], ['PHONE', 'Phone'], ['ADDRESS', 'Address'], ['DOB', 'Birth date'], ['ROUTING', 'Routing'], ['CUSTOM', 'Other']];
+
+function planEditor(title: string, plan: TablePlan): HTMLElement {
+  const box = el('div', { class: 'plan' });
+  if (title) box.append(el('h3', { text: title }));
+  if (plan.headerRow < 0) {
+    box.append(el('p', { class: 'note', text: 'No header row was found, so every cell will be scanned for personal data.' }));
+    return box;
+  }
+  box.append(el('p', { class: 'muted small', text: `Header row found on line ${plan.headerRow + 1}. Lines above it are scanned like free text.` }));
+  const table = el('table');
+  table.append(el('thead', {}, el('tr', {}, el('th', { text: 'Column' }), el('th', { text: 'Example' }), el('th', { text: 'What to do' }), el('th', { text: 'Type' }))));
+  const body = el('tbody');
+  for (const col of plan.columns) {
+    const act = el('select', { 'aria-label': `Action for ${col.header || 'column ' + (col.index + 1)}` }) as HTMLSelectElement;
+    for (const [v, label] of ACTIONS) act.append(el('option', { value: v, text: label }));
+    act.value = col.action;
+    const typ = el('select', { 'aria-label': `Type for ${col.header || 'column ' + (col.index + 1)}` }) as HTMLSelectElement;
+    for (const [v, label] of COL_TYPES) typ.append(el('option', { value: v, text: label }));
+    typ.value = col.type ?? 'NAME';
+    const syncType = () => typ.classList.toggle('hidden', act.value !== 'mask');
+    act.addEventListener('change', () => {
+      col.action = act.value as ColumnAction;
+      if (col.action === 'mask' && !col.type) col.type = 'NAME';
+      syncType();
+    });
+    typ.addEventListener('change', () => {
+      col.type = typ.value as EntityType;
+    });
+    syncType();
+    body.append(el('tr', {}, el('td', { text: col.header || `(column ${col.index + 1})`, title: col.reason }), el('td', { class: 'muted', text: col.sample[0] ?? '' }), el('td', {}, act), el('td', {}, typ)));
+  }
+  table.append(body);
+  box.append(el('div', { class: 'tbl' }, table));
+  return box;
+}
+
+function renderPlans(): void {
+  const host = $('tableResult');
+  host.replaceChildren();
+  host.classList.remove('hidden');
+  if (!fileDoc) return;
+  host.append(el('h3', { text: fileDoc.name }));
+  if (fileDoc.kind === 'csv') host.append(planEditor('', fileDoc.plan));
+  else for (const sp of fileDoc.plans) host.append(planEditor(`Sheet: ${sp.name}`, sp.plan));
+  host.append(el('div', { id: 'tableOut' }));
+}
+
+async function runFile(): Promise<void> {
+  if (!fileDoc) return;
+  const my = ++runToken;
+  const out = document.getElementById('tableOut') ?? $('tableResult');
+  out.replaceChildren(el('p', { class: 'muted', text: 'Masking…' }));
+  session.rollback();
+  try {
+    if (fileDoc.kind === 'csv') {
+      const r = await session.scrubCsv(fileDoc.text, fileDoc.plan);
+      if (my !== runToken) return;
+      out.replaceChildren(summaryChips(r.report.cellsChanged, r.report.counts), ...notes(r.report.notes), previewTable(r.text), downloadRow(`${baseName(fileDoc.name)}.masked.csv`, r.text, 'text/csv'), el('div', { id: 'fileLeft', class: 'leftovers hidden' }));
+      renderLeftovers($('fileLeft'), r.leftovers, (t, type) => {
+        session.manualTerms.push({ text: t, type });
+        void runFile();
+      });
+    } else {
+      const r = await session.scrubXlsx(fileDoc.data, fileDoc.plans);
+      if (my !== runToken) return;
+      const kids: Node[] = [];
+      for (const sh of r.sheets) {
+        kids.push(el('h3', { text: `Sheet: ${sh.name}` }), summaryChips(sh.report.cellsChanged, sh.report.counts), ...notes(sh.report.notes));
+      }
+      kids.unshift(el('p', { class: 'muted small', text: 'Sheet names, cell notes, headers, footers and document properties were scrubbed as well. Formulas keep their last calculated value.' }));
+      kids.push(downloadRow(`${baseName(fileDoc.name)}.masked.xlsx`, r.buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+      out.replaceChildren(...kids);
+    }
+    setStatus('status', 'Done. Download the masked file below.', 'ok');
+  } catch (err) {
+    out.replaceChildren(el('p', { class: 'note', text: `Could not mask this file: ${(err as Error).message}` }));
+    setStatus('status', 'The file could not be masked.', 'bad');
+  }
+}
+
+function summaryChips(changed: number, counts: Partial<Record<EntityType, number>>): HTMLElement {
+  const d = el('div', { class: 'counts' }, el('span', { class: 'chip ok', text: `${changed} cells changed` }));
+  for (const [t, n] of Object.entries(counts)) d.append(el('span', { class: 'chip', text: `${TYPE_LABEL[t] ?? t}: ${n}` }));
+  return d;
+}
+const notes = (list: string[]): Node[] => list.map((n) => el('p', { class: 'note', text: n }));
+function downloadRow(name: string, data: BlobPart, type: string): HTMLElement {
+  return el('div', { class: 'row gap wrap tools' }, el('button', { class: 'btn primary', type: 'button', onclick: () => download(name, data, type) }, `Download ${name}`));
+}
+function previewTable(csvText: string): HTMLElement {
+  const rows = parseCsv(csvText).rows.slice(0, 25);
+  const table = el('table');
+  const body = el('tbody');
+  for (const r of rows) body.append(el('tr', {}, ...r.map((c) => el('td', { class: /\[[A-Z]+_\d+/.test(c) ? 'mask' : '', text: c, title: c }))));
+  table.append(body);
+  return el('div', {}, el('h3', { text: 'Preview of the masked file' }), el('div', { class: 'tbl' }, table));
+}
+
+/* ---------- restore and key file ---------- */
+$('restoreBtn').addEventListener('click', () => {
+  const text = ($('restoreIn') as HTMLTextAreaElement).value;
+  if (!text.trim()) {
+    setStatus('restoreStatus', 'Paste the AI response first.', 'warn');
+    return;
+  }
+  if (session.vault.size === 0) setStatus('restoreStatus', 'This tab has no saved values yet. Scrub something first, or open your key file.', 'warn');
+  const r = session.restore(text);
+  ($('restoreOut') as HTMLTextAreaElement).value = r.text;
+  if (session.vault.size === 0) return;
+  setStatus('restoreStatus', r.unknown.length ? `Restored ${r.replaced}. These tokens are not in the key and were left as they are: ${r.unknown.join(', ')}` : `Restored ${r.replaced} value${r.replaced === 1 ? '' : 's'}.`, r.unknown.length ? 'warn' : 'ok');
+});
+$('restoreCopy').addEventListener('click', () => void copy(($('restoreOut') as HTMLTextAreaElement).value, 'restoreStatus'));
+
+$('vaultExport').addEventListener('click', async () => {
+  const pass = ($('vaultPass') as HTMLInputElement).value;
+  if (session.vault.size === 0) return setStatus('vaultStatus', 'There is nothing to save yet.', 'warn');
+  if (pass.length < 12) return setStatus('vaultStatus', 'Use a passphrase of at least 12 characters. Nobody can recover it for you.', 'warn');
+  try {
+    const file = await session.vault.encrypt(pass);
+    const stamp = new Date().toISOString().slice(0, 10);
+    download(`controlwright-redact-key-${stamp}.crkey`, file, 'application/json');
+    setStatus('vaultStatus', 'Saved. Keep the file and the passphrase apart.', 'ok');
+  } catch (err) {
+    setStatus('vaultStatus', `Could not save: ${(err as Error).message}`, 'bad');
+  }
+});
+$('vaultFile').addEventListener('change', async (e) => {
+  const f = (e.target as HTMLInputElement).files?.[0];
+  (e.target as HTMLInputElement).value = '';
+  if (!f) return;
+  const pass = ($('vaultPass') as HTMLInputElement).value;
+  if (!pass) return setStatus('vaultStatus', 'Type the passphrase first, then open the file again.', 'warn');
+  try {
+    const v = await Vault.decrypt(await f.text(), pass);
+    session.vault.mergeFrom(v);
+    session.checkpoint();
+    setStatus('vaultStatus', `Opened. ${v.size} values are ready to restore.`, 'ok');
+  } catch (err) {
+    setStatus('vaultStatus', (err as Error).message, 'bad');
+  }
+});
+let confirmClear = false;
+$('vaultClear').addEventListener('click', () => {
+  const b = $('vaultClear');
+  if (!confirmClear) {
+    confirmClear = true;
+    b.textContent = 'Click again to erase';
+    setTimeout(() => {
+      confirmClear = false;
+      b.textContent = 'Forget everything in this tab';
+    }, 4000);
+    return;
+  }
+  confirmClear = false;
+  b.textContent = 'Forget everything in this tab';
+  session.vault.clear();
+  session.manualTerms = [];
+  session.checkpoint();
+  for (const id of ['input', 'output', 'restoreIn', 'restoreOut', 'rosterText']) (document.getElementById(id) as HTMLTextAreaElement).value = '';
+  session.setRoster('');
+  lastText = null;
+  fileDoc = null;
+  input.readOnly = false;
+  $('textResult').classList.add('hidden');
+  $('tableResult').classList.add('hidden');
+  $('rosterChip').textContent = 'none';
+  $('rosterChip').classList.remove('ok');
+  setStatus('vaultStatus', 'Everything in this tab was erased.', 'ok');
+});
+
+session.checkpoint();

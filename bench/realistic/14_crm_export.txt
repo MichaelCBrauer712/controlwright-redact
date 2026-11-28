@@ -1,0 +1,6 @@
+Activity log export - household: [[Tran]]
+2025-10-02 Call - [[Mike]] called about 529 for daughter, wants to open before year end. Spouse [[Hoa]] is on board. Send forms.
+2025-10-09 Email - Sent 529 packet to [[minh.tran@tranmail.example]]. {{Utah my529}} vs {{Florida Prepaid}} discussed.
+2025-10-21 Meeting - In office. [[Mike]] and [[Hoa]]. Signed new account docs. Funded $15,000 from joint checking at {{Navy Federal}}. SSN verified on W-9, ends [[6612]].
+2025-11-04 Task - follow up on beneficiary designation for [[Hoa]]'s 401k at {{Fidelity}}. She says her mother [[Thuy]] lives with them.
+2025-11-18 Note - [[Mike]] mentioned job change, starting at {{Lee Health}} in January. Will need rollover advice for old 401k.

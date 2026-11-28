@@ -1,0 +1,18 @@
+ACCOUNT TRANSFER REQUEST (ACAT)
+Receiving firm: {{Fidelity Investments}}      Delivering firm: {{Charles Schwab & Co., Inc.}}
+
+Account title: [[Robert J. Hendricks]] Rollover IRA
+Account number at delivering firm: [[4471-8820]]
+Taxpayer ID: [[412-67-9034]]
+Date of birth: [[04/12/1955]]
+Mailing address: [[2815 Palm Ridge Blvd]]
+                 [[Naples, FL 34114]]
+Daytime phone: [[(239) 555-0123]]
+Email: [[rjhendricks@gulfmail.example]]
+
+Transfer type: Full transfer in kind
+Beneficiary on file: [[Carol A. Hendricks]] (spouse) 100%
+
+I authorize the transfer of the assets listed above.
+Signature: ______________________   Date: __________
+[[Robert J. Hendricks]]

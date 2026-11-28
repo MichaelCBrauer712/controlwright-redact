@@ -148,6 +148,7 @@ monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu th
 account accounts portfolio portfolios trust trusts family household revocable irrevocable living joint estate foundation
 fund funds etf etfs bond bonds stock stocks equity equities income growth value cash money market markets bank banks financial finance
 advisor advisors advisory adviser management manager managers wealth capital investment investments investing investor investors
+questionnaire questionnaires intake onboarding profile profiles agreement agreements update updates reminder reminders request requests information directory portal record records worksheet checklist template instructions disclosure disclosures authorization authorisation overview
 retirement ira roth rollover beneficiary beneficiaries annual quarterly monthly weekly daily review reviews report reports summary
 meeting meetings notes note call calls email emails client clients customer customers tax taxes plan plans planning insurance policy policies
 annuity schedule statement statements balance balances transfer transfers wire distribution distributions contribution contributions

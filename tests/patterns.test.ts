@@ -40,8 +40,8 @@ describe('patterns', () => {
   });
   it('finds street addresses and city state ZIP', () => {
     const t = types('Lives at 4521 Oak Hollow Drive, Naples, FL 34114.');
-    expect(t).toContain('ADDRESS:4521 Oak Hollow Drive');
-    expect(t).toContain('ADDRESS:Naples, FL 34114');
+    expect(t).toEqual(['ADDRESS:4521 Oak Hollow Drive, Naples, FL 34114']);
+    expect(types('Send it to Naples, FL 34114 please.')).toContain('ADDRESS:Naples, FL 34114');
   });
   it('does not flag plain money amounts or percentages', () => {
     expect(types('Balance $1,250,000.00, up 12.5% to 1,234,567 shares')).toEqual([]);

@@ -16,7 +16,7 @@ The advisor pastes the client list. Names of third parties (CPAs, attorneys, adv
 
 Overall: **93.2% fully masked**, 0.2% partly masked, 6.6% missed (2218 items).
 
-Precision: 99.0% of 2092 masks landed on real personal data. 20 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 99.0% of 1999 masks landed on real personal data. 20 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -63,9 +63,9 @@ Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data ce
 
 Nothing loaded. Every name has to be found by patterns and context rules alone.
 
-Overall: **75.1% fully masked**, 0.3% partly masked, 24.6% missed (2218 items).
+Overall: **76.1% fully masked**, 3.8% partly masked, 20.0% missed (2218 items).
 
-Precision: 99.3% of 1683 masks landed on real personal data. 11 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 99.4% of 1694 masks landed on real personal data. 11 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -77,7 +77,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | ADDRESS | 186 | 100.0% | 0.0% | 0.0% |
 | DOB | 93 | 100.0% | 0.0% | 0.0% |
 | EMAIL | 27 | 100.0% | 0.0% | 0.0% |
-| NAME | 1482 | 63.3% | 0.4% | 36.3% |
+| NAME | 1482 | 64.8% | 5.7% | 29.4% |
 | PHONE | 54 | 100.0% | 0.0% | 0.0% |
 | SSN | 20 | 100.0% | 0.0% | 0.0% |
 | TRUST | 5 | 100.0% | 0.0% | 0.0% |
@@ -86,15 +86,15 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| easy | 1078 | 95.5% | 0.1% | 4.5% |
-| hard | 162 | 9.9% | 0.0% | 90.1% |
-| medium | 978 | 63.5% | 0.5% | 36.0% |
+| easy | 1078 | 96.4% | 1.2% | 2.4% |
+| hard | 162 | 9.9% | 7.4% | 82.7% |
+| medium | 978 | 64.8% | 6.1% | 29.0% |
 
 ### By who
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| client | 858 | 54.1% | 0.6% | 45.3% |
+| client | 858 | 56.8% | 9.8% | 33.4% |
 | id | 731 | 98.9% | 0.0% | 1.1% |
 | third | 629 | 76.2% | 0.2% | 23.7% |
 
@@ -104,9 +104,9 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 |---|---:|---:|---:|---:|
 | chat | 183 | 33.3% | 0.0% | 66.7% |
 | email | 283 | 100.0% | 0.0% | 0.0% |
-| memo | 590 | 79.7% | 0.0% | 20.3% |
+| memo | 590 | 82.2% | 10.3% | 7.5% |
 | narrative | 635 | 64.1% | 0.2% | 35.7% |
-| notes | 527 | 84.4% | 0.9% | 14.6% |
+| notes | 527 | 86.0% | 4.4% | 9.7% |
 
 ## C. Roster loaded, strict
 
@@ -114,7 +114,7 @@ Same as A with lower thresholds and last four digit account matching.
 
 Overall: **96.2% fully masked**, 0.3% partly masked, 3.6% missed (2218 items).
 
-Precision: 97.4% of 2197 masks landed on real personal data. 58 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 97.2% of 2104 masks landed on real personal data. 58 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -163,7 +163,7 @@ Same as A with the name model added.
 
 Overall: **99.9% fully masked**, 0.0% partly masked, 0.1% missed (2218 items).
 
-Precision: 99.6% of 2208 masks landed on real personal data. 9 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 99.6% of 2115 masks landed on real personal data. 9 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -210,9 +210,9 @@ Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data ce
 
 Same as B with the name model added.
 
-Overall: **86.2% fully masked**, 1.1% partly masked, 12.7% missed (2218 items).
+Overall: **88.4% fully masked**, 2.3% partly masked, 9.3% missed (2218 items).
 
-Precision: 100.0% of 1924 masks landed on real personal data. 0 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 100.0% of 1920 masks landed on real personal data. 0 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -224,7 +224,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | ADDRESS | 186 | 100.0% | 0.0% | 0.0% |
 | DOB | 93 | 100.0% | 0.0% | 0.0% |
 | EMAIL | 27 | 100.0% | 0.0% | 0.0% |
-| NAME | 1482 | 80.0% | 1.6% | 18.4% |
+| NAME | 1482 | 83.1% | 3.5% | 13.4% |
 | PHONE | 54 | 100.0% | 0.0% | 0.0% |
 | SSN | 20 | 100.0% | 0.0% | 0.0% |
 | TRUST | 5 | 100.0% | 0.0% | 0.0% |
@@ -233,15 +233,15 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| easy | 1078 | 99.2% | 0.0% | 0.8% |
-| hard | 162 | 67.9% | 0.0% | 32.1% |
-| medium | 978 | 75.1% | 2.5% | 22.5% |
+| easy | 1078 | 99.2% | 0.1% | 0.7% |
+| hard | 162 | 67.9% | 7.4% | 24.7% |
+| medium | 978 | 79.9% | 4.0% | 16.2% |
 
 ### By who
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| client | 858 | 65.5% | 2.8% | 31.7% |
+| client | 858 | 71.0% | 6.1% | 23.0% |
 | id | 731 | 98.9% | 0.0% | 1.1% |
 | third | 629 | 99.8% | 0.0% | 0.2% |
 
@@ -251,9 +251,9 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 |---|---:|---:|---:|---:|
 | chat | 183 | 84.2% | 0.0% | 15.8% |
 | email | 283 | 100.0% | 0.0% | 0.0% |
-| memo | 590 | 83.1% | 3.4% | 13.6% |
-| narrative | 635 | 83.8% | 0.0% | 16.2% |
-| notes | 527 | 86.1% | 0.8% | 13.1% |
+| memo | 590 | 84.2% | 5.6% | 10.2% |
+| narrative | 635 | 89.0% | 0.2% | 10.9% |
+| notes | 527 | 87.5% | 3.4% | 9.1% |
 
 ## F. Roster loaded, strict, name model on
 
@@ -261,7 +261,7 @@ Same as C with the name model added.
 
 Overall: **99.9% fully masked**, 0.0% partly masked, 0.1% missed (2218 items).
 
-Precision: 99.1% of 2219 masks landed on real personal data. 20 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 99.1% of 2126 masks landed on real personal data. 20 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data cells left untouched.
 

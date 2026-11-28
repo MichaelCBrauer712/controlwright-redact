@@ -11,6 +11,9 @@ const EIN_CTX = /(?:ein|fein|employer\s*id|tax\s*id|federal\s*id)[^\n\d]{0,20}$/
 const ROUTING_CTX = /(?:routing|aba|rtn|transit)[^\n\d]{0,20}$/i;
 const PHONE_CTX = /(?:phone|cell|mobile|tel|telephone|fax|call|text|ph)[^\n\d]{0,15}$/i;
 const ACCT_CTX = /(?:acct|account|a\/c|acc|ira|roth|brokerage|portfolio|custodian)\b[^\n\d]{0,25}$/i;
+const BIRTH_WORD = /(?:\bdob\b|d\.o\.b|date\s+of\s+birth|birth\s*date|birthday|\bborn\b|b-day)/i;
+const NUMBER_WORDS = 'zero|oh|one|two|three|four|five|six|seven|eight|nine';
+const DATE_WORDS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|january|february|march|april|may|june|july|august|september|october|november|december';
 const DOB_CTX = /(?:dob|d\.o\.b\.?|date\s+of\s+birth|birth\s*date|birthday|born(?:\s+on)?|b-day)[^\n\d]{0,15}$/i;
 
 const EIN_PREFIXES = new Set(
@@ -152,7 +155,9 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     for (const m of text.matchAll(re)) {
       if (seenDates.has(m.index!)) continue;
       seenDates.add(m.index!);
-      const dob = DOB_CTX.test(before(text, m.index!));
+      const lineStart = text.lastIndexOf('\n', m.index! - 1) + 1;
+      // "DOB on file: Priya 3/14/1966, Arun 8/2/1961": a birth label earlier on the same line covers every full date after it.
+      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && /(?:19\d{2}|20(?:0\d|1[0-2]))/.test(m[0]));
       if (dob) push(m.index!, m.index! + m[0].length, 'DOB', 0.92, 'Date after a birth date label', 'DOB:' + m[0]);
       else if (opts.maskAllDates) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date', 'DATE:' + m[0]);
     }
@@ -179,12 +184,34 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     const conf = ACCT_CTX.test(ctx) ? 0.85 : 0.55;
     push(m.index!, m.index! + m[0].length, 'ACCOUNT', conf, 'Long digit run that looks like an account number', 'ACCOUNT:' + m[0]);
   }
+  // "SSN verified on the W-9, ends 6612": last four digits after an SSN or account label are personal data in any mode.
+  for (const m of text.matchAll(/\b(ssn|social(?:\s+security)?|tax\s*id|tin|acct|account)\b[^\n.]{0,40}?\b(?:ending|ends|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
+    const d = m[2];
+    const start = m.index! + m[0].length - 4;
+    const isSsn = /^(?:ssn|social|tax|tin)/i.test(m[1]);
+    push(start, start + 4, isSsn ? 'SSN' : 'ACCOUNT', 0.7, isSsn ? 'Last four of a Social Security number' : 'Last four digits of an account', (isSsn ? 'SSN4:' : 'ACCOUNT4:') + d);
+  }
   if (opts.strict) {
     for (const m of text.matchAll(/(?:\bx{2,}|\*{2,}|•{2,}|\.{3})\s?-?(\d{4})\b|\b(?:ending|ends|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
       const d = m[1] ?? m[2];
       const start = m.index! + m[0].length - d.length;
       push(start, start + 4, 'ACCOUNT', 0.55, 'Last four digits of an account', 'ACCOUNT4:' + d);
     }
+  }
+
+  // Dictated numbers: "two three nine five five five zero one eight eight"
+  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])(?:(?:${NUMBER_WORDS})(?:[\\s,.-]+|(?![\\p{L}]))){7,12}`, 'giu'))) {
+    const body = m[0].replace(/[\s,.-]+$/, '');
+    const words = body.toLowerCase().split(/[\s,.-]+/);
+    if (words.length < 7) continue;
+    const type: EntityType = words.length === 10 || words.length === 11 ? 'PHONE' : words.length === 9 ? 'SSN' : 'ACCOUNT';
+    push(m.index!, m.index! + body.length, type, 0.75, 'Digits spoken as words', type + ':spoken:' + words.join(' '));
+  }
+  // Dictated birth dates: "date of birth is one one nineteen fifty one"
+  for (const m of text.matchAll(new RegExp(`\\b(?:date\\s+of\\s+birth|dob|birth\\s*date|birthday|born)(?:\\s+(?:is|was|on|in))?\\s+((?:(?:${NUMBER_WORDS}|${DATE_WORDS})(?:[\\s,-]+|(?![\\p{L}]))){3,10})`, 'giu'))) {
+    const body = m[1].replace(/[\s,-]+$/, '');
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + body.length, 'DOB', 0.8, 'Birth date spoken as words', 'DOB:spoken:' + body.toLowerCase().replace(/\s+/g, ' '));
   }
 
   // Addresses
@@ -204,6 +231,20 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   for (const m of text.matchAll(stateZip)) {
     // Skip a city that starts mid word, and avoid swallowing a street already caught.
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.8, 'City, state and ZIP', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
+  }
+
+  // One address, not three: "2815 Palm Ridge Blvd, Naples FL 34114" is a street, a city and a state with ZIP.
+  const addr = out.filter((s) => s.type === 'ADDRESS').sort((a, b) => a.start - b.start);
+  for (let i = 0; i < addr.length - 1; i++) {
+    const a = addr[i];
+    const b = addr[i + 1];
+    if (a.reason !== 'Street address' || b.reason !== 'City, state and ZIP' || b.start < a.end) continue;
+    const gap = text.slice(a.end, b.start);
+    if (gap.length > 40 || !/^[,\s]*(?:[\p{Lu}][\p{L}.'\u2019-]*[ \t]*){0,3},?[ \t]*$/u.test(gap)) continue;
+    a.end = b.end;
+    a.reason = 'Street address with city, state and ZIP';
+    a.entityKey = 'ADDRESS:' + text.slice(a.start, a.end).toLowerCase().replace(/\s+/g, ' ');
+    out.splice(out.indexOf(b), 1);
   }
 
   return out;

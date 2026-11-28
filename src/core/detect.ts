@@ -1,4 +1,4 @@
-import { DEFAULT_ALLOWLIST } from './lexicon.js';
+import { COMMON_WORDS, DEFAULT_ALLOWLIST, isFirmWord, isOrgWord, isTitleWord } from './lexicon.js';
 import { detectNames } from './names.js';
 import { fold } from './normalize.js';
 import { detectCustom, detectPatterns } from './patterns.js';
@@ -85,6 +85,62 @@ function adoptRosterIdentity(text: string, spans: Span[], roster: Roster, firstN
   }
 }
 
+/**
+ * Name memory. Once "Tom Nguyen" is found, a later "Tom" or "Nguyen" in the same text is the same person.
+ * Only names found by the model or the context rules seed this (the client list already handles its own people),
+ * only distinctive words are matched, and a hit followed by a firm word ("Cook Wealth Partners") is left alone.
+ */
+function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
+  type Seed = { key: string; form: 'first' | 'last' | 'full' } | null;
+  const seeds = new Map<string, Seed>();
+  const add = (word: string, key: string, form: 'first' | 'last' | 'full') => {
+    const f = fold(word);
+    const prev = seeds.get(f);
+    if (prev === undefined) seeds.set(f, { key, form });
+    else if (prev && prev.key !== key) seeds.set(f, null); // two different people share the word
+  };
+  for (const s of spans) {
+    if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey || s.confidence < 0.7) continue;
+    const words = (text.slice(s.start, s.end).match(/[\p{L}][\p{L}'\u2019-]*/gu) ?? []).filter((w) => w.length >= 2 && !isTitleWord(fold(w)));
+    if (words.length === 1) {
+      // A single name found because of a strong cue ("Dear Mr. Okafor", "her mother Thuy") is the same person when it comes up again.
+      const f1 = fold(words[0]);
+      if (f1.length >= 3 && !COMMON_WORDS.has(f1) && !isOrgWord(f1) && !isFirmWord(f1)) add(words[0], s.entityKey, 'full');
+      continue;
+    }
+    const first = words[0];
+    const last = words[words.length - 1];
+    const ff = fold(first);
+    const lf = fold(last);
+    if (ff === lf) continue;
+    if (ff.length >= 3 && !COMMON_WORDS.has(ff) && !isOrgWord(ff) && !isFirmWord(ff)) add(first, s.entityKey, 'first');
+    if (lf.length >= 4 && !COMMON_WORDS.has(lf) && !isOrgWord(lf) && !isFirmWord(lf)) add(last, s.entityKey, 'last');
+  }
+  const out: Span[] = [];
+  if (seeds.size === 0) return out;
+  const ranges = allowRanges(text, ctx);
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}'\u2019-])[\p{L}][\p{L}-]*/gu)) {
+    const seed = seeds.get(fold(m[0]));
+    if (!seed) continue;
+    const start = m.index!;
+    const end = start + m[0].length;
+    if (spans.some((s) => s.start < end && start < s.end) || ranges.some((r) => start >= r.a && end <= r.b)) continue;
+    const next = /^[ \t]+([\p{L}][\p{L}-]*)/u.exec(text.slice(end, end + 40));
+    if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1])))) continue;
+    // "janet" next to a found "moreau" is one name: join them so they share one token.
+    const before = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.end <= start && /^[ \t]+$/.test(text.slice(s.end, start)));
+    const after = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.start >= end && /^[ \t]+$/.test(text.slice(end, s.start)));
+    if (before || after) {
+      const a = before ? before.start : start;
+      const b = after ? after.end : end;
+      out.push({ start: a, end: b, type: 'NAME', source: 'context', confidence: 0.75, entityKey: 'text:' + text.slice(a, b).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason: 'Same name as earlier in this text' });
+      continue;
+    }
+    out.push({ start, end, type: 'NAME', source: 'context', confidence: 0.72, entityKey: seed.key, form: seed.form, reason: 'Same name as earlier in this text' });
+  }
+  return out;
+}
+
 export async function detect(text: string, opts: DetectOptions = {}): Promise<Span[]> {
   const threshold = opts.threshold ?? (opts.strict ? 0.3 : 0.5);
   const ctx: DetectContext = { allowlist: new Set([...DEFAULT_ALLOWLIST, ...(opts.allowlist ?? [])].map((p) => fold(p).replace(/\s+/g, ' ').trim())) };
@@ -112,5 +168,8 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   }
   const kept = spans.filter((s) => s.confidence >= threshold);
   const allowed = applyAllowlist(text, kept, ctx, opts.roster?.allow ?? []);
-  return resolveOverlaps(allowed);
+  const resolved = resolveOverlaps(allowed);
+  if (opts.idsOnly || opts.guessNames === false) return resolved;
+  const again = nameMemory(text, resolved, ctx);
+  return again.length ? resolveOverlaps([...resolved, ...again]) : resolved;
 }

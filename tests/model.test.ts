@@ -170,3 +170,73 @@ describe('name model cache and progress', () => {
     expect((await detect(plain, { detectors: [model] })).filter((x) => x.type === 'NAME').map((x) => plain.slice(x.start, x.end))).toEqual(['patel']);
   });
 });
+
+describe('realistic text gaps', () => {
+  const run = async (text: string, roster?: string) => {
+    const s = new Session();
+    if (roster) s.setRoster(roster);
+    const out = await s.scrubText(text);
+    return out.spans.map((x) => text.slice(x.start, x.end));
+  };
+
+  it('masks every full date after a birth label on the same line', async () => {
+    const got = await run('DOB on file: Priya 3/14/1966, Arun 8/2/1961. Next review 11/6/2025.');
+    expect(got).toContain('3/14/1966');
+    expect(got).toContain('8/2/1961');
+    expect(got).not.toContain('11/6/2025');
+  });
+
+  it('masks last four digits after an SSN or account label in standard mode', async () => {
+    expect(await run('SSN verified on the W-9, ends 6612')).toContain('6612');
+    expect(await run('the Schwab account ending in 4471 was funded')).toContain('4471');
+    expect(await run('the call ended 2025 sharp')).not.toContain('2025');
+  });
+
+  it('masks digits and birth dates spoken as words', async () => {
+    const got = await run('best number is two three nine five five five zero one eight eight and her date of birth is one one nineteen fifty one');
+    expect(got).toContain('two three nine five five five zero one eight eight');
+    expect(got).toContain('one one nineteen fifty one');
+    expect(await run('we met one or two times, three or four people came')).toEqual([]);
+  });
+
+  it('keeps a street, city, state and ZIP together as one address', async () => {
+    const text = 'Home 9034 Livingston Rd, Naples FL 34109.';
+    const s = new Session();
+    const out = await s.scrubText(text);
+    expect(out.text).toBe('Home [ADDRESS_1].');
+  });
+
+  it('finds lowercase client surnames and nicknames from the client list', async () => {
+    const roster = 'Robert J. Hendricks | Bob\nWalter Kowalczyk | Walt';
+    const got = await run('did the hendricks transfer go out, and is walt home yet', roster);
+    expect(got).toContain('hendricks');
+    expect(got).toContain('walt');
+  });
+
+  it('catches a name by its role, label or cc even in lowercase', async () => {
+    const got = await run('her late husband howard was there. Spouse Hoa is on board. her mother Thuy lives with them. cc peter once she signs');
+    expect(got).toEqual(expect.arrayContaining(['howard', 'Hoa', 'Thuy', 'peter']));
+  });
+
+  it('masks a first name alone on a salutation line', async () => {
+    expect(await run('Mike,\n\nThanks for the update.')).toContain('Mike');
+    expect(await run('Thanks,\n\nHope this helps.')).not.toContain('Hope');
+  });
+
+  it('remembers a full name for later short mentions, but leaves firms alone', async () => {
+    const s = new Session();
+    s.detectors = [model];
+    const text = 'Our CPA Tom Nguyen called. I told Tom we would send it. Tim Cook joined from Cook Wealth Partners. Nguyen agreed.';
+    const out = await s.scrubText(text);
+    const got = out.spans.map((x) => text.slice(x.start, x.end));
+    expect(got).toEqual(expect.arrayContaining(['Tom Nguyen', 'Tom', 'Nguyen']));
+    expect(got).not.toContain('Cook Wealth Partners');
+    expect(out.text).toContain('Cook Wealth Partners');
+    // the same person keeps the same token
+    expect(out.text.match(/\[NAME_1[^\]]*\]/g)?.length).toBeGreaterThanOrEqual(3);
+  }, 120000);
+
+  it('does not mask form headings after the word client', async () => {
+    expect(await run('NEW CLIENT QUESTIONNAIRE\n\nFull legal name: Gregory Alvarado')).not.toContain('QUESTIONNAIRE');
+  });
+});

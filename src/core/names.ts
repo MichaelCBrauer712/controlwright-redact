@@ -108,14 +108,40 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
   }
 
   // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"
-  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
+  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
+  // Form style labels: "Spouse Hoa", "Emergency contact: Margaret"
+  const label = /\b(?:spouse|partner|emergency\s+contact|beneficiary|trustee|executor|guardian|co-?owner)(?:\s+name)?\s*[:\-]?\s+$/i;
+  const lowerFirst = (t: Token) => t.shape === 'lower' && t.fold.length >= 3 && FIRST_NAMES.has(t.fold) && !COMMON_WORDS.has(t.fold);
   for (let i = 0; i < tokens.length; i++) {
     if (taken[i]) continue;
     const t = tokens[i];
-    if (!nameLike(t)) continue;
-    if (!role.test(text.slice(Math.max(0, t.start - 56), t.start))) continue;
+    const lead = text.slice(Math.max(0, t.start - 56), t.start);
+    const roleLead = role.test(lead) || label.test(lead);
+    if (!nameLike(t)) {
+      // Chat and dictation style: "her late husband howard", "their son dev"
+      if (roleLead && lowerFirst(t)) push(i, i, 0.7, 'context', 'Name after a role such as CPA, attorney or family member');
+      continue;
+    }
+    if (!roleLead) continue;
     const last = readName(text, tokens, i);
     if (last >= 0) push(i, last, 0.72, 'context', 'Name after a role such as CPA, attorney or family member');
+  }
+
+  // "cc peter": a lowercase first name after cc or bcc
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || !lowerFirst(t)) continue;
+    if (/(?:^|[\s,;])(?:cc|bcc)[ \t:]+$/i.test(text.slice(Math.max(0, t.start - 8), t.start))) push(i, i, 0.65, 'context', 'First name after cc');
+  }
+
+  // A first name alone on a salutation line: "Mike,"
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || !FIRST_NAMES.has(t.fold) || COMMON_WORDS.has(t.fold) || t.fold.length < 3) continue;
+    if (t.shape !== 'title' && t.shape !== 'lower') continue;
+    const lineStart = text.lastIndexOf('\n', t.start - 1) + 1;
+    if (text.slice(lineStart, t.start).trim() !== '') continue;
+    if (/^[ \t]*,[ \t]*(?:\r?\n|$)/.test(text.slice(t.end, t.end + 6))) push(i, i, 0.7, 'context', 'First name alone on a salutation line');
   }
 
   // Two capitalised words after a word that usually introduces a person: "talk to Brian Foster", "cc Dana Reyes"

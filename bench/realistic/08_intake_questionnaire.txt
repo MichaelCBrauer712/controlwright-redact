@@ -1,0 +1,17 @@
+NEW CLIENT QUESTIONNAIRE
+
+Full legal name: [[Gregory Alvarado]]
+Preferred name: [[Greg]]
+Date of birth: [[1/9/1972]]
+Marital status: Married
+Spouse name: [[Natalia Alvarado]]
+Occupation: Orthopedic surgeon, {{Naples Community Hospital}}
+Employer address: [[311 9th St N, Naples, FL 34102]]
+Cell: [[239.555.0166]]  Email: [[galvarado@neurortho.example]]
+How did you hear about us? Referred by [[Wei Zhang]]
+
+Existing accounts: {{Merrill Lynch}} brokerage, {{Vanguard}} 403(b), 529 plans at {{Utah my529}} for 2 kids.
+Annual income range: $400k to $500k
+Primary goal: tax efficient growth, want to retire at 58
+Concerns: "my last advisor just sold me {{American Funds}} A shares and I didnt know what the fees were"
+Do you have an estate plan? Yes, with [[Alan Birnbaum]] in Fort Myers.

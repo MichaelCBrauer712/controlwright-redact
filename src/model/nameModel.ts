@@ -27,6 +27,8 @@ export interface NameModelOptions {
   cacheSize?: number;
 }
 
+const HONORIFICS = new Set('cco cfo ceo coo cio cto cmo vp svp evp avp mr mrs ms mx dr esq cpa cfp cfa chfc'.split(' '));
+
 /** Job titles that can follow a signature and look like a name to the model. */
 const ROLE_WORDS = new Set(
   'senior junior associate assistant executive managing vice president director manager advisor adviser planner analyst partner principal officer consultant specialist coordinator representative administrator supervisor chief founder owner chairman chair secretary treasurer controller counsel attorney paralegal accountant agent broker banker trader strategist wealth financial investment portfolio relationship client service services operations compliance'.split(' '),
@@ -191,7 +193,38 @@ export class NameModel implements Detector {
       if (prob < this.minProb) continue;
       out.push({ start: s, end: e, prob, tokens: last - first + 1 });
     }
-    return this.clean(text, this.joinInitials(text, out));
+    return this.clean(text, this.joinInitials(text, this.refine(text, out)));
+  }
+
+  /**
+   * Tidies the model's edges: a name never runs across a line break, a job title or honorific in front ("CCO Raymond
+   * Tuttle", "Dr. Jane Doe") is not part of the name, and a plain trailing word ("denise okafor now") is dropped.
+   */
+  private refine(text: string, spans: ModelNameSpan[]): ModelNameSpan[] {
+    const out: ModelNameSpan[] = [];
+    for (const sp of spans) {
+      for (const line of text.slice(sp.start, sp.end).matchAll(/[^\r\n]+/g)) {
+        const s = sp.start + line.index!;
+        const e = s + line[0].length;
+        const ws = [...text.slice(s, e).matchAll(/[\p{L}][\p{L}'\u2019.-]*/gu)].map((m) => ({
+          w: m[0].toLowerCase().replace(/[^\p{L}'-]/gu, ''),
+          a: s + m.index!,
+          b: s + m.index! + m[0].length,
+        }));
+        if (ws.length === 0) continue;
+        let lo = 0;
+        let hi = ws.length - 1;
+        while (lo < hi && (ROLE_WORDS.has(ws[lo].w) || HONORIFICS.has(ws[lo].w)) && !FIRST_NAMES.has(ws[lo].w)) lo++;
+        while (lo < hi && HONORIFICS.has(ws[hi].w)) hi--;
+        while (hi - lo >= 2 && COMMON_WORDS.has(ws[hi].w) && !FIRST_NAMES.has(ws[hi].w)) hi--;
+        if (lo === hi && (ROLE_WORDS.has(ws[lo].w) || HONORIFICS.has(ws[lo].w)) && !FIRST_NAMES.has(ws[lo].w)) continue;
+        const start = lo === 0 ? s : ws[lo].a;
+        let end = hi === ws.length - 1 ? e : ws[hi].b;
+        if (hi !== ws.length - 1 && text[end - 1] === '.' && !/(?:^|[\s.])(?:[A-Za-z]|jr|sr)\.$/i.test(text.slice(start, end))) end--;
+        if (end > start) out.push({ ...sp, start, end });
+      }
+    }
+    return out;
   }
 
   /** Joins "Takeshi" and "Dubois" into one name when only a middle initial sits between them. */

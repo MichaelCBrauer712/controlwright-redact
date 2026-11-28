@@ -36,6 +36,7 @@ How the model and the rules combine (`detect.ts`):
 * Rules marked `weak` (two capitalised words after a word like "to", a common first name plus a capitalised word) lose 0.2 confidence when the model does not agree. Standard mode drops them. Strict mode keeps them. That removes false masks such as "Internal Revenue Service" after "allocation to".
 * Name columns in tables skip the model, because the column plan masks them whole. Columns marked as IDs only skip it too.
 * Detectors flagged `guessesNames` are skipped when name guessing is off.
+* Name memory (`nameMemory` in `detect.ts`): once the model or a context rule finds "Tom Nguyen", a later "Tom" or "Nguyen" in the same text is the same person and shares the token. A name found by a strong cue ("Dear Mr. Okafor", "her mother Thuy") is remembered the same way. Hits next to a firm word ("Cook Wealth Partners") or inside an allowlisted firm are left alone.
 
 ### Roster matching (`roster.ts`, `rosterMatch.ts`)
 
@@ -62,7 +63,8 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 ## Quality gates
 
-* `npm run check`: strict type check and 49 unit tests, including the model parity tests.
+* `npm run check`: strict type check and 58 unit tests, including the model parity tests.
+* `npm run realistic`: a hand written pack of 14 messy advisor documents in `bench/realistic`, marked with `[[must mask]]` and `{{must keep}}`, scored with and without the client list. Add your own documents (fake names, real structure) to the folder.
 * `npm run bench`: seeded synthetic benchmark, six modes (rules only and with the name model, each with and without a client list, standard and strict). The generator holds out third party first names so results measure rules, not memorized names. Model results are cached under `bench/out`.
 * `npm run e2e`: browser test of the shipped file.
 * `npm run licenses` and `npm audit`: dependency checks.

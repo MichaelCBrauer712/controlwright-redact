@@ -163,7 +163,9 @@ function scanNames(text: string, roster: Roster, opts: { firstNamesAlone: boolea
       }
       break;
     }
-    if (familyLower && !hasGiven) continue;
+    // A client surname on its own in lowercase chat text ("did the hendricks transfer go out") still counts when it is a distinctive word.
+    const lowerAlone = familyLower && !hasGiven;
+    if (lowerAlone && !(t.fold.length >= 5 && !hit.fuzzy && !COMMON_WORDS.has(t.fold) && !FIRST_NAMES.has(t.fold))) continue;
     // "Bishop Capital Partners" or "Hunter Industries" is a firm, not the client with that surname.
     if (!hasGiven && tokens[i + 1] && gapIsSpace(t, tokens[i + 1]) && isFirmWord(tokens[i + 1].fold) && !roster.orgIndex.has(t.fold)) continue;
     let endIdx = i;
@@ -199,7 +201,7 @@ function scanNames(text: string, roster: Roster, opts: { firstNamesAlone: boolea
       end,
       type: 'NAME',
       source: 'roster',
-      confidence: hasGiven ? (exactName ? 0.97 : 0.82) : exactName ? 0.86 : 0.62,
+      confidence: hasGiven ? (exactName ? 0.97 : 0.82) : exactName ? (lowerAlone ? 0.7 : 0.86) : 0.62,
       entityKey: key,
       form: hasGiven ? 'full' : 'last',
       reason: hasGiven ? `Roster name: ${ents[0].display}` : `Surname matches roster${hit.fuzzy ? ' (spelling differs)' : ''}: ${ents[0].display}`,
@@ -229,7 +231,7 @@ function scanNames(text: string, roster: Roster, opts: { firstNamesAlone: boolea
     for (let i = 0; i < tokens.length; i++) {
       if (used[i]) continue;
       const t = tokens[i];
-      const lowerOk = t.shape === 'lower' && t.fold.length >= 5 && !COMMON_WORDS.has(t.fold);
+      const lowerOk = t.shape === 'lower' && t.fold.length >= 4 && !COMMON_WORDS.has(t.fold);
       if (t.shape !== 'title' && t.shape !== 'upper' && !lowerOk) continue;
       if (t.initial) continue;
       const hit = givLookup(t);

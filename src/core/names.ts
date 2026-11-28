@@ -4,6 +4,7 @@ import type { Span } from './types.js';
 
 const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
 const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc']);
+const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
 
 function nameLike(t: Token): boolean {
   return (t.shape === 'title' || t.shape === 'upper') && !COMMON_WORDS.has(t.fold) && !isOrgWord(t.fold);
@@ -39,13 +40,27 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
   const tokens = tokenize(text);
   const out: Span[] = [];
   const taken = new Array<boolean>(tokens.length).fill(false);
-  const push = (a: number, b: number, confidence: number, source: Span['source'], reason: string) => {
+  const push = (a: number, b: number, confidence: number, source: Span['source'], reason: string, weak = false) => {
     for (let k = a; k <= b; k++) taken[k] = true;
     const start = tokens[a].start;
     const end = tokens[b].end;
     const slice = text.slice(start, end);
-    out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason });
+    out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason, ...(weak ? { weak: true } : {}) });
   };
+
+  // Lowercase titles in chat style notes: "mrs. patel", "dr. okafor". Only the plain honorifics, and one word after.
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i];
+    if (t.shape !== 'lower' || !LOWER_TITLES.has(t.fold)) continue;
+    const next = tokens[i + 1];
+    const gap = text.slice(t.end, next.start);
+    const dotted = /^\.[ \t]+$/.test(gap);
+    if (!dotted && !(t.fold === 'mr' || t.fold === 'mrs') ) continue;
+    if (!dotted && !/^[ \t]+$/.test(gap)) continue;
+    if (next.shape !== 'lower' || next.fold.length < 3 || COMMON_WORDS.has(next.fold) || isOrgWord(next.fold) || isTitleWord(next.fold)) continue;
+    if (taken[i + 1]) continue;
+    push(i + 1, i + 1, 0.8, 'context', `Name after the title ${t.text}`);
+  }
 
   // Titles: Mr. Smith, Dr. Jane Doe
   for (let i = 0; i < tokens.length - 1; i++) {
@@ -112,7 +127,7 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
     if (!prep.test(text.slice(Math.max(0, t.start - 14), t.start))) continue;
     const last = readName(text, tokens, i);
     if (last <= i || tokens.slice(i, last + 1).some((x) => x.shape !== 'title' && !x.initial)) continue;
-    push(i, last, FIRST_NAMES.has(t.fold) ? 0.6 : 0.5, 'context', 'Two capitalised words after a word that introduces a person');
+    push(i, last, FIRST_NAMES.has(t.fold) ? 0.6 : 0.5, 'context', 'Two capitalised words after a word that introduces a person', true);
   }
 
   if (opts.strict) {
@@ -125,7 +140,7 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
       if (before === '' || /[.!?:\n]$/.test(before)) continue;
       const last = readName(text, tokens, i);
       if (last <= i) continue;
-      push(i, last, 0.4, 'context', 'Two capitalised words in a sentence (strict mode)');
+      push(i, last, 0.4, 'context', 'Two capitalised words in a sentence (strict mode)', true);
     }
   }
 
@@ -203,7 +218,7 @@ export function detectNames(text: string, opts: { strict?: boolean } = {}): Span
     // Allow a double barrelled or three part name, e.g. Mary Ann Smith
     const n = tokens[j + 1];
     if (n && sameLine(text, s, n) && nameLike(n) && !n.initial && FIRST_NAMES.has(s.fold) && !taken[j + 1]) end = j + 1;
-    push(i, end, 0.55, 'gazetteer', 'Common first name followed by a capitalised word');
+    push(i, end, 0.55, 'gazetteer', 'Common first name followed by a capitalised word', true);
     i = end;
   }
 

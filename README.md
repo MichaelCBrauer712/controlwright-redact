@@ -4,13 +4,13 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: light version, 0.1.0. A fuller version (name model, local companion service, hosted app with accounts and licensing) is planned. See `docs/ARCHITECTURE.md`.
+Status: light version with a built in name model, 0.2.0. A fuller version (local companion service for a larger model, hosted app with accounts and licensing) is planned. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
 1. **Client list matching.** Paste your clients and households. The tool finds them in any text: full names, nicknames, first names alone, misspelled surnames, "Smith, Robert" order, possessives, couples such as "Robert and Mary Smith", trusts, and exact account, SSN and email values.
 2. **Pattern detection.** SSN and ITIN, EIN, ABA routing numbers (checksum), card numbers (Luhn), accounts, phone numbers, emails, birth dates, street addresses and city, state and ZIP.
-3. **Name guessing for people who are not on the list.** Titles, greetings, signatures, introductions ("spoke with"), roles ("his CPA, ..."), trusts and a first name dictionary.
+3. **Name finding for people who are not on the list.** A 1.4 MB name model reads the text in any casing, so "spoke with marcus delgado" is found with no title, greeting or capital letter to go on. Rules add titles, greetings, signatures, introductions ("spoke with"), roles ("his CPA, ..."), trusts and a first name dictionary. The model runs inside the page in plain TypeScript and can be switched off in Settings.
 4. **Spreadsheets.** CSV and XLSX files get a column plan: mask, keep, or scan for each column. Securities data such as symbols, quantities and market values is left alone. XLSX sheet names, cell notes, headers, footers and document properties are scrubbed as well.
 5. **Review screen.** Every mask is highlighted. Click one to leave it visible. Select any text to hide it. A final check lists words that are still visible and might be names.
 6. **Reversible tokens.** `[NAME_1]`, `[SSN_1]` and so on. Paste the AI's answer back in and the real values return, even if the AI changed the brackets. The token key can be saved as an encrypted file (PBKDF2 SHA-256 with 250,000 iterations, AES-GCM).
@@ -35,12 +35,15 @@ npm run licenses  # checks production dependency licenses, writes docs/THIRD_PAR
 
 ## How accurate is it
 
-On 300 synthetic RIA documents with 1,583 labeled items, with the client list loaded, 96.1 percent of items were fully masked. Every properly capitalized name, ID, address and date was caught. The misses were lowercase chat style mentions of people who are not on the client list. Without a client list the figure is 79.5 percent. The full table is in `docs/BENCHMARK.md`.
+On 400 synthetic RIA documents with 2,218 labeled items and the client list loaded, the rules alone fully masked 93.2 percent. Adding the name model brought that to 99.9 percent. For people who are not on the client list the figure went from 76.2 to 99.8 percent, and for lowercase chat style text from 66.1 to 98.9 percent. With no client list loaded the figure is 86.2 percent, because client first names and surnames that stand alone can only come from the list. False masks of firm names, custodians and fund names fell as well, from 20 of 531 to 9 (all of them a client named Price next to the firm Price Waterhouse). The full tables are in `docs/BENCHMARK.md`.
 
-These numbers are optimistic because the test documents were written by the same team that wrote the detector. Treat them as a regression guard. The honest measure is a run on a firm's own redacted samples, and the review screen exists because no automatic tool is perfect. Always read the scrubbed text before it leaves your hands.
+These numbers are optimistic because the test documents were written by the same team that wrote the rules. The name model was trained by someone else on different data, which is why it is a fair addition to the test, but the names and sentences are still synthetic. Treat the figures as a regression guard. The honest measure is a run on a firm's own redacted samples, and the review screen exists because no automatic tool is perfect. Always read the scrubbed text before it leaves your hands.
+
+Speed: the model costs about four milliseconds per word piece on a slow machine, so a long email takes a few seconds and a ten page document about half a minute. The result of the rules appears as soon as the model is done, and Settings has a switch to turn it off.
 
 ## Privacy model
 
+* The name model is a file inside the page. It is never downloaded, and it does not need WebAssembly, so the policy below stays as strict as it was.
 * No network access. The built file carries a Content Security Policy with `default-src 'none'` and `connect-src 'none'`, and only the page's own script, pinned by hash, may run.
 * No storage. Nothing is written to localStorage, cookies or disk. Closing the tab erases the client list and the token key.
 * The token key file is encrypted with a passphrase you choose. Nobody, including Controlwright, can recover a lost passphrase.
@@ -50,6 +53,9 @@ These numbers are optimistic because the test documents were written by the same
 
 ```
 src/core/     detection engine, tokens, tables (runs in the browser and in Node)
+src/model/    name model: tokenizer, inference engine, detector
+models/       the name model file, its license and provenance
+tools/        converter that makes the model file from the upstream package
 src/web/      the single page app
 bench/        synthetic data generator and scorer
 tests/        unit tests (Vitest) and a browser test (tests/e2e)

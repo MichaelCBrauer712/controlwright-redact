@@ -4,8 +4,8 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (this release).** One HTML file. Roster matching, validated patterns, context rules, spreadsheets, review screen, reversible tokens.
-* **Full tier (planned).** The same engine plus a name model for people nobody listed, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
+* **Light tier (this release, 0.2.0).** One HTML file. Roster matching, validated patterns, context rules, a built in name model, spreadsheets, review screen, reversible tokens.
+* **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
 
@@ -17,11 +17,25 @@ Every layer produces `Span` objects (start, end, type, source, confidence, entit
 | 5 | roster, column | Client list matches and masked columns |
 | 4 | custom | User defined regular expressions |
 | 3 | pattern | SSN, EIN, ABA, card, account, phone, email, dates, addresses |
-| 2.5 | model | Reserved for a name model (the `Detector` interface) |
+| 2.5 | model | The name model (a `Detector`, see below) |
 | 2 | context | Titles, greetings, signatures, introductions, roles, trusts |
 | 1 | gazetteer | First name dictionary plus a capitalized word |
 
 Spans below the confidence threshold (0.5, or 0.3 in strict mode) are dropped. Firm names on the allowlist (custodians, fund companies, the person's own never hide list) are removed by occurrence, so a client first name inside "Raymond James" is never masked.
+
+### Name model (`src/model/`)
+
+A 4 layer encoder (hidden 256, 8 heads, one layer's weights shared by all four, 4 bit weights, 1.4 MB) from `@nationaldesignstudio/rampart-edge` (CC0). `tools/export_name_model.py` converts its ONNX file into a compact container. The page runs it with a tokenizer and forward pass written in TypeScript (`wordpiece.ts`, `engine.ts`), so there is no WebAssembly, no worker and no network, and the content security policy is unchanged. Tests compare tokens with the reference tokenizer and logits with onnxruntime.
+
+`nameModel.ts` is a `Detector`. It cuts long text into windows of 254 word pieces with 48 shared, takes each token's answer from the window where it sits furthest from an edge, joins pieces into spans, and drops spans that cannot be a person (no real word, only job title words, a company style ending). Middle initials are blanked with spaces of equal length before the model sees the text, because it was not trained on them, so every offset stays valid. Results are cached by text. The engine yields to the event loop after every layer.
+
+How the model and the rules combine (`detect.ts`):
+
+* The model only labels full names. Client first names and surnames on their own still come from the roster.
+* A model span for someone on the client list takes that person's identity, so "robert j. smith" and "Robert J. Smith" share one token.
+* Rules marked `weak` (two capitalised words after a word like "to", a common first name plus a capitalised word) lose 0.2 confidence when the model does not agree. Standard mode drops them. Strict mode keeps them. That removes false masks such as "Internal Revenue Service" after "allocation to".
+* Name columns in tables skip the model, because the column plan masks them whole. Columns marked as IDs only skip it too.
+* Detectors flagged `guessesNames` are skipped when name guessing is off.
 
 ### Roster matching (`roster.ts`, `rosterMatch.ts`)
 
@@ -48,21 +62,23 @@ connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; work
 
 ## Quality gates
 
-* `npm run check`: strict type check and 31 unit tests.
-* `npm run bench`: seeded synthetic benchmark. The generator holds out third party first names so results measure rules, not memorized names.
+* `npm run check`: strict type check and 49 unit tests, including the model parity tests.
+* `npm run bench`: seeded synthetic benchmark, six modes (rules only and with the name model, each with and without a client list, standard and strict). The generator holds out third party first names so results measure rules, not memorized names. Model results are cached under `bench/out`.
 * `npm run e2e`: browser test of the shipped file.
 * `npm run licenses` and `npm audit`: dependency checks.
 
 ## Plan for the full tier
 
-1. **Name model plug-in.** Implement the `Detector` interface with a small ONNX token classifier running in the browser (check each model's license; many PII models on Hugging Face are non commercial). A local companion service on localhost (Presidio plus a transformer) is the option for firms that want the strongest model.
-2. **Hosted app.** Static hosting of the same file, plus accounts, billing and license keys. The page still processes everything locally.
-3. **Single tenant container** for firms that need the app inside their own cloud account.
-4. **Evaluation on real samples.** Run the scorer on a firm's own redacted documents before any accuracy claim is made to customers.
+1. **Local companion service** for firms that want a larger model than the built in one (Presidio plus a transformer on localhost). The page would use it through a build that allows `connect-src` for one loopback address, and fall back to the built in model otherwise.
+2. **Speed.** The model is the slow part. Options are a worker pool (needs `worker-src blob:`, which still inherits `connect-src 'none'`), or a hand written WebAssembly kernel (needs `wasm-unsafe-eval`). Neither is needed for ordinary emails and notes.
+3. **Hosted app.** Static hosting of the same file, plus accounts, billing and license keys. The page still processes everything locally.
+4. **Single tenant container** for firms that need the app inside their own cloud account.
+5. **Evaluation on real samples.** Run the scorer on a firm's own redacted documents before any accuracy claim is made to customers.
 
 ## Known limits
 
-* Lowercase text about people who are not on the client list is mostly missed in the light tier.
+* The name model finds full names only. A client first name or surname that stands alone in lowercase text, with no client list loaded, is missed. Very unusual names and names with a middle initial that the model has not seen can also be missed, which is what the review screen is for.
+* Long documents are slow with the model on (about four milliseconds per word piece on a slow machine).
 * A surname shared with a firm name is ambiguous. Use the never hide list.
 * Restored text uses the first spelling seen for each token.
 * Custom regular expressions run in the page and can be slow if written badly. They only affect the person who writes them.

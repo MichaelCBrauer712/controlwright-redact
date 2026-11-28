@@ -1,4 +1,6 @@
 import { Session, Vault, parseCsv, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan } from '../core/index.js';
+import { NameModel } from '../model/index.js';
+import modelBytes from '../../models/name-model/name-model.cwnm';
 
 declare const __VERSION__: string;
 
@@ -24,6 +26,32 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
 
 const session = new Session();
 $('ver').textContent = __VERSION__;
+
+/* ---------- name model ---------- */
+let nameModel: NameModel | null = null;
+let nameModelError = '';
+function getModel(): NameModel | null {
+  if (nameModel || nameModelError) return nameModel;
+  try {
+    nameModel = new NameModel(modelBytes);
+    nameModel.onProgress = (done, total) => {
+      if (total > 150) setStatus('status', `Reading with the name model… ${Math.min(100, Math.round((100 * done) / total))}%`);
+    };
+    const i = nameModel.info;
+    $('modelInfo').textContent = `Name model: Rampart Edge by National Design Studio (${i.license}), ${(modelBytes.byteLength / 1048576).toFixed(1)} MB, running inside this page. It finds full names only; client first names and surnames on their own come from your client list.`;
+  } catch (err) {
+    nameModelError = (err as Error).message;
+    $('modelInfo').textContent = `The name model could not be loaded (${nameModelError}). Names are found by rules and your client list only.`;
+  }
+  return nameModel;
+}
+function applyModel(): void {
+  const on = ($('optModel') as HTMLInputElement).checked;
+  const m = on ? getModel() : null;
+  session.detectors = m ? [m] : [];
+}
+session.progress = (done, total) => setStatus('status', `Masking… row ${done} of ${total}`);
+applyModel();
 
 /* ---------- tabs ---------- */
 const TABS = ['scrub', 'roster', 'restore', 'settings'];
@@ -99,6 +127,7 @@ $('rosterSample').addEventListener('click', () => {
 function applySettings(): void {
   const s = session.settings;
   s.guessNames = ($('optGuess') as HTMLInputElement).checked;
+  applyModel();
   s.firstNamesAlone = ($('optFirst') as HTMLInputElement).checked;
   s.maskAllDates = ($('optDates') as HTMLInputElement).checked;
   s.strict = ($('optStrict') as HTMLInputElement).checked;

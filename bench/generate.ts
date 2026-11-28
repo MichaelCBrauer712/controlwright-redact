@@ -21,7 +21,7 @@ export interface Gold {
   who: 'client' | 'third' | 'id' | 'decoy';
 }
 export interface BenchDoc {
-  kind: 'notes' | 'email' | 'chat' | 'memo';
+  kind: 'notes' | 'email' | 'chat' | 'memo' | 'narrative';
   text: string;
   gold: Gold[];
 }
@@ -304,6 +304,82 @@ export function generate(seed = 20261127, nDocs = 300, nClients = 40): BenchSet 
       b.t(' prefers a call over email.');
     }
     docs.push({ kind, text: b.text, gold: b.gold });
+  }
+
+  // Cue free narrative prose. Names appear with no title, greeting or introducing word, which is where rules alone struggle.
+  // These use a separate random stream so the documents above stay exactly as they were in earlier benchmark runs.
+  {
+    const r2 = rng(seed + 7919);
+    const pk = <T>(a: T[]): T => a[Math.floor(r2() * a.length)];
+    const ch = (p: number) => r2() < p;
+    const NEUTRAL_ORGS = ['Dimensional Fund Advisors', 'Lord Abbett', 'Janus Henderson', 'Bishop Capital Partners', 'Morningstar', 'Orion Portfolio Solutions', 'Schwab Intelligent Portfolios', 'Collier County', 'Naples Community Hospital', 'Florida Power & Light', 'Internal Revenue Service', 'Medicare Part B', 'Roth IRA', 'Form 1099-DIV', 'Required Minimum Distribution', 'Social Security Administration', 'Federal Reserve', 'Treasury Direct', 'Fidelity Contrafund', 'Vanguard Total Stock Market Index'];
+    const thirdName = (b: Builder) => {
+      const first = pk(THIRD_FIRST);
+      const last = pk(THIRD_LAST);
+      if (ch(0.15)) b.g('NAME', `${first} ${String.fromCharCode(65 + Math.floor(r2() * 26))}. ${last}`, 'medium', 'third');
+      else b.g('NAME', `${first} ${last}`, 'medium', 'third');
+    };
+    const keep = (b: Builder) => b.g('KEEP', pk(NEUTRAL_ORGS), 'easy', 'decoy');
+    for (let d = 0; d < Math.round(nDocs / 3); d++) {
+      const c = clients[Math.floor(r2() * clients.length)];
+      const b = new Builder();
+      const sentences = 3 + Math.floor(r2() * 3);
+      for (let s = 0; s < sentences; s++) {
+        const t = Math.floor(r2() * 9);
+        if (t === 0) {
+          thirdName(b);
+          b.t(` sent the revised beneficiary forms on ${pk(['Tuesday', 'Thursday', 'Monday'])}. `);
+        } else if (t === 1) {
+          b.t('The review included ');
+          b.g('NAME', `${c.first} ${c.last}`, 'easy', 'client');
+          b.t(', ');
+          thirdName(b);
+          b.t(' and ');
+          thirdName(b);
+          b.t('. ');
+        } else if (t === 2) {
+          b.g('NAME', c.first, 'medium', 'client');
+          b.t(' asked that ');
+          thirdName(b);
+          b.t(' be copied on future statements. ');
+        } else if (t === 3) {
+          b.t('Following up from ');
+          thirdName(b);
+          b.t("'s note, the rollover needs a medallion guarantee. ");
+        } else if (t === 4) {
+          b.t('On the call were ');
+          thirdName(b);
+          b.t(', ');
+          b.g('NAME', c.first, 'medium', 'client');
+          b.t(c.spouseFirst ? ' and ' : '. ');
+          if (c.spouseFirst) b.g('NAME', c.spouseFirst, 'medium', 'client').t('. ');
+        } else if (t === 5) {
+          b.t('Their allocation to ');
+          keep(b);
+          b.t(' is unchanged, and the ');
+          keep(b);
+          b.t(` letter arrived in ${pk(MONTHS)}. `);
+        } else if (t === 6) {
+          b.t('Notes from ');
+          thirdName(b);
+          b.t(` mention the ${pk(['trust', 'estate', 'closing', 'audit'])} is on track. `);
+        } else if (t === 7) {
+          b.g('NAME', `${c.first} ${c.last}`, 'easy', 'client');
+          b.t(' will meet ');
+          thirdName(b);
+          b.t(' at ');
+          keep(b);
+          b.t(' next week. ');
+        } else {
+          b.t('Please confirm ');
+          b.g('ACCOUNT', pk(c.accounts), 'easy', 'id');
+          b.t(' is still open at ');
+          b.g('KEEP', pk(CUSTODIANS), 'easy', 'decoy');
+          b.t('. ');
+        }
+      }
+      docs.push({ kind: 'narrative', text: b.text.trim(), gold: b.gold });
+    }
   }
 
   // Custodian style spreadsheets

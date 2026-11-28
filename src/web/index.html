@@ -148,6 +148,8 @@ ALLOW: Mike Torres"></textarea>
   <h2>Settings</h2>
   <div class="settings">
     <label><input type="checkbox" id="optGuess" checked> Guess names that are not on the client list (titles, greetings, signatures, first name plus surname)</label>
+    <label><input type="checkbox" id="optModel" checked> Use the name model to find people who are not on your client list, including names typed in lowercase. It runs inside this page and nothing is sent anywhere. Long text takes a few seconds longer.</label>
+    <p class="muted small" id="modelInfo"></p>
     <label><input type="checkbox" id="optFirst" checked> Hide client first names on their own, such as "Bob"</label>
     <label><input type="checkbox" id="optDates"> Hide every date, not only birth dates</label>
     <label><input type="checkbox" id="optStrict"> Strict mode: hide more when unsure, and match the last four digits of accounts. Expect extra masks to review.</label>
@@ -163,7 +165,7 @@ ALLOW: Mike Torres"></textarea>
 </main>
 
 <footer>
-  <p>Controlwright Redact finds personal data by rules, a client list and patterns. It is a strong first pass, not a guarantee. Always read the scrubbed text before you send it anywhere. <span class="muted">Version <span id="ver"></span></span></p>
+  <p>Controlwright Redact finds personal data with rules, a client list, patterns and a small name model that runs on this computer. It is a strong first pass, not a guarantee. Always read the scrubbed text before you send it anywhere. <span class="muted">Version <span id="ver"></span></span></p>
 </footer>
 <script>/*SCRIPT*/</script>
 </body>

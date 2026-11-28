@@ -16,6 +16,7 @@ const result = await build({
   legalComments: 'none',
   logLevel: 'warning',
   mainFields: ['browser', 'module', 'main'],
+  loader: { '.cwnm': 'binary' },
 });
 
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');

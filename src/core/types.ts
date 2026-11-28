@@ -34,6 +34,8 @@ export interface Span {
   form?: NameForm;
   /** Why this span fired, shown in the review screen. */
   reason?: string;
+  /** A guess from a shape rule alone. When a name model runs, it needs the model's agreement to survive standard mode. */
+  weak?: boolean;
 }
 
 export interface DetectContext {
@@ -42,6 +44,8 @@ export interface DetectContext {
 
 export interface Detector {
   name: string;
+  /** True for detectors that guess names. They are skipped for columns known to hold only IDs and when name guessing is off. */
+  guessesNames?: boolean;
   detect(text: string, ctx: DetectContext): Span[] | Promise<Span[]>;
 }
 
@@ -70,6 +74,8 @@ export interface DetectOptions {
   threshold?: number;
   /** Run only the layers that cannot guess names: roster lookup and ID patterns. Used for columns that are known to hold securities data. */
   idsOnly?: boolean;
+  /** Called while a table is masked, with the rows done and the total. */
+  onProgress?: (done: number, total: number) => void;
   /** Set false to skip the name guessing layers (salutations, titles, first name plus surname). Roster and ID layers still run. */
   guessNames?: boolean;
 }

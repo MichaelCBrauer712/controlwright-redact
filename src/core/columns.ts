@@ -82,6 +82,10 @@ export function detectHeaderRow(rows: string[][]): number {
   return -1;
 }
 
+function withoutNameGuessers(opts: DetectOptions) {
+  return (opts.detectors ?? []).filter((d) => !d.guessesNames);
+}
+
 export async function planTable(rows: string[][], opts: DetectOptions = {}): Promise<TablePlan> {
   const headerRow = detectHeaderRow(rows);
   if (headerRow < 0) return { headerRow, columns: [] };
@@ -108,7 +112,7 @@ export async function planTable(rows: string[][], opts: DetectOptions = {}): Pro
       } else {
         let hits = 0;
         for (const v of sample.slice(0, 25)) {
-          const spans = await detect(v, { ...opts, guessNames: true });
+          const spans = await detect(v, { ...opts, guessNames: true, detectors: withoutNameGuessers(opts) });
           const covered = spans.filter((s) => s.type === 'NAME' || s.type === 'TRUST').reduce((a, s) => a + (s.end - s.start), 0);
           if (covered >= 0.7 * v.length) hits++;
         }
@@ -152,7 +156,8 @@ function normalizeKey(type: EntityType, value: string): string {
 const NAME_FILLER = new Set(['and', 'jt', 'ten', 'tod', 'ira', 'roth', 'rollover', 'trust', 'trustee', 'ttee', 'fbo', 'for', 'the', 'of', 'dtd', 'u', 'a', 'sep', 'inherited', 'beneficiary', 'bene', 'custodian', 'cust', 'ucma', 'utma', 'estate', 'c', 'o']);
 
 async function maskNameCell(cell: string, vault: Vault, opts: DetectOptions): Promise<{ text: string; spans: Span[] }> {
-  const res = await maskText(cell, vault, { ...opts, guessNames: true });
+  // A name column is masked whole, so the slower name model adds nothing here.
+  const res = await maskText(cell, vault, { ...opts, guessNames: true, detectors: withoutNameGuessers(opts) });
   // Mask any remaining capitalised words: in a name column they are almost certainly part of a name.
   let text = res.text;
   const placeholder = /\[[A-Z]+_\d+(?:_[A-Z]+)?\]/g;
@@ -190,7 +195,14 @@ export async function maskTable(
   const colByIndex = new Map(plan.columns.map((c) => [c.index, c]));
   const out: string[][] = [];
 
+  let lastPause = Date.now();
   for (let r = 0; r < rows.length; r++) {
+    // Long tables with a name model take a while, so let the page breathe and report how far along it is.
+    if (Date.now() - lastPause > 50) {
+      opts.onProgress?.(r, rows.length);
+      await new Promise<void>((res) => setTimeout(res, 0));
+      lastPause = Date.now();
+    }
     const row = rows[r];
     const newRow: string[] = [];
     for (let c = 0; c < row.length; c++) {

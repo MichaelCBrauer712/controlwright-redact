@@ -18,6 +18,7 @@ def make_fixtures():
     wb.properties.creator = "Dana Reyes"
     wb.save(os.path.join(TMP, "positions.xlsx"))
     open(os.path.join(TMP, "positions.csv"), "w").write('Account Name,Account Number,Symbol,Quantity,Market Value\n"Smith, Robert J.",1234-5678,AAPL,100,"$18,250.00"\nLinda Hargrove-Cole IRA,9988-7766,MSFT,50,"$21,500.00"\n')
+    open(os.path.join(TMP, "notes.csv"), "w").write('Account Name,Notes\n"Smith, Robert J.","called oluwaseun adeyemi at the CPA firm, then followed up with the trustee"\nMary Smith,"Sent the Form 1099-DIV to the Internal Revenue Service"\n')
 make_fixtures()
 results = []
 def check(name, cond, extra=""):
@@ -142,6 +143,52 @@ async def main():
         z = zipfile.ZipFile(p3)
         xml = "".join(z.read(n).decode("utf8", "ignore") for n in z.namelist())
         check("xlsx masked everywhere", not any(w in xml for w in ["Smith", "Robert", "Reyes", "1234-5678", "9988-7766"]) and "AAPL" in xml)
+
+        # name model
+        await page.click("#clearBtn")
+        await page.click("#tab-settings")
+        check("name model is on by default", await page.is_checked("#optModel"))
+        info = await page.inner_text("#modelInfo")
+        check("settings show the model and its license", "CC0" in info and "Rampart" in info, info)
+        await page.click("#tab-scrub")
+        lower = "please loop in marcus delgado on the beneficiary change. Their allocation to Internal Revenue Service is unchanged."
+        await page.fill("#input", lower)
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#textResult:not(.hidden)", timeout=120000)
+        for _ in range(240):
+            if (await page.inner_text("#status")).startswith(("Review", "Nothing")):
+                break
+            await page.wait_for_timeout(500)
+        outm = await page.input_value("#output")
+        check("model masks a lowercase name nobody listed", "marcus" not in outm.lower() and "delgado" not in outm.lower(), outm)
+        check("model leaves an institution alone", "Internal Revenue Service" in outm, outm)
+        await page.click("#tab-settings")
+        await page.uncheck("#optModel")
+        await page.click("#settingsApply")
+        await page.click("#tab-scrub")
+        for _ in range(240):
+            if (await page.inner_text("#status")).startswith(("Review", "Nothing")):
+                break
+            await page.wait_for_timeout(500)
+        outoff = await page.input_value("#output")
+        check("turning the model off falls back to rules only", "marcus delgado" in outoff, outoff)
+        await page.click("#tab-settings")
+        await page.check("#optModel")
+        await page.click("#settingsApply")
+        await page.click("#tab-scrub")
+        await page.click("#clearBtn")
+        await page.set_input_files("#fileInput", TMP + "/notes.csv")
+        await page.wait_for_selector("#tableResult:not(.hidden) .plan")
+        await page.click("#scrubBtn")
+        await page.wait_for_selector("#tableOut .btn.primary", timeout=120000)
+        async with page.expect_download() as d4:
+            await page.click("#tableOut .btn.primary")
+        dl4 = await d4.value
+        p4 = TMP + "/notes.out.csv"
+        await dl4.save_as(p4)
+        notesout = open(p4).read()
+        check("model scans free text cells in a spreadsheet", "oluwaseun" not in notesout.lower() and "adeyemi" not in notesout.lower(), notesout)
+        check("spreadsheet keeps institutions readable", "Internal Revenue Service" in notesout, notesout)
 
         # network lockdown
         ext_before_probe = [u for u in requests if not u.startswith(("file:", "data:", "blob:"))]

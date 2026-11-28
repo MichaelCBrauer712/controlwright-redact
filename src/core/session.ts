@@ -21,6 +21,8 @@ export class Session {
   vault = new Vault();
   roster = new Roster();
   detectors: Detector[] = [];
+  /** Reports progress while a table is masked. */
+  progress?: (done: number, total: number) => void;
   /** Exact words the person asked to hide while reviewing a file. */
   manualTerms: Array<{ text: string; type: EntityType }> = [];
   settings: SessionSettings = { strict: false, maskAllDates: false, firstNamesAlone: true, guessNames: true, allowlist: [], customPatterns: [] };
@@ -54,7 +56,7 @@ export class Session {
       type: m.type,
       confidence: 1,
     }));
-    return { roster: this.roster, detectors: this.detectors, ...this.settings, customPatterns: [...this.settings.customPatterns, ...manual] };
+    return { roster: this.roster, detectors: this.detectors, onProgress: this.progress, ...this.settings, customPatterns: [...this.settings.customPatterns, ...manual] };
   }
 
   async scrubText(text: string, overrides: Overrides = {}): Promise<MaskResult & { leftovers: Leftover[] }> {

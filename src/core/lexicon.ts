@@ -179,6 +179,13 @@ export const DEFAULT_ALLOWLIST: string[] = [
   'ishares', 'spdr', 'berkshire hathaway', 'johnson & johnson', 'procter & gamble', 'wells fargo advisors', 'stifel', 'baird',
   'janney', 'oppenheimer', 'cetera', 'commonwealth financial', 'sanctuary wealth', 'altruist', 'tamarac', 'black diamond', 'envestnet',
   'salesforce', 'redtail', 'wealthbox', 'microsoft', 'google', 'amazon', 'apple',
+  // Managers, brokers and insurers whose names read like a person's.
+  'janus henderson', 'lord abbett', 'neuberger berman', 'eaton vance', 'cohen & steers', 'cohen and steers', 'brown advisory', 'dodge & cox', 'dodge and cox',
+  'wellington management', 'loomis sayles', 'sanford bernstein', 'alliancebernstein', 'william blair', 'robert w. baird', 'morgan keegan', 'jackson national',
+  'pacific life', 'principal financial', 'thrivent', 'jefferies', 'lazard', 'piper sandler', 'stephens', 'cantor fitzgerald', 'evercore', 'gabelli',
+  'kayne anderson', 'hennessy funds', 'dreyfus', 'federated hermes', 'thornburg', 'putnam', 'calamos', 'artisan partners', 'harris associates',
+  'morningstar', 'moody\'s', 'standard & poor\'s', 'dow jones', 'thomson reuters', 'robert half', 'jackson hewitt', 'h&r block', 'charles river',
+  'fisher investments', 'edelman financial', 'hilliard lyons', 'schwab intelligent portfolios', 'vanguard total stock market',
 ];
 
 const TITLE_WORDS = set('mr mrs ms mx miss dr prof professor judge rev reverend atty attorney sen senator rep representative hon honorable sir madam');

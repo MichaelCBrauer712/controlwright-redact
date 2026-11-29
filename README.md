@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: 0.11.2. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
+Status: 0.12.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard, and a masking gateway for Claude desktop are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
@@ -64,6 +64,10 @@ What the send guard cannot promise: it catches Enter and clicks on a button that
 What the file guard cannot promise: a site that opens the file picker from a script, without a file field on the page, is not seen. A paste that carries text along with a picture (copied spreadsheet cells do this) is left alone, because the text is covered by the send guard and replaying a mixed paste could lose it. Like the send guard, it was tested on stand in pages and not on the live sites.
 
 What is not built yet: the reply is shown in a panel instead of being rewritten in place. The page selectors for each AI site were written from how those sites are built and tested against editors of the same kind (ProseMirror, a plain editable box, a textarea) on stand in pages, not on the live sites, which change without notice. Check each site in your own browser before you rely on it, and report any site where Mask finds no box or the guard does not stop a send.
+
+## Masking gateway for Claude desktop
+
+`dist/controlwright-gateway-<version>.mcpb` is an extension file for Claude desktop (Settings, Extensions, Install Extension). It lets Claude read from a system your firm uses, one read only request at a time, while names and numbers are replaced with tokens on this computer before Claude sees the answer. Finished documents get their real values back in a file on this computer, and the real values are never returned to Claude. With no configuration file chosen it runs a built in sample system with made up clients. Build it with `npm run build:gateway`. See `docs/GATEWAY.md` for the configuration format, the checks it runs, and its limits.
 
 ## Command line, local server and container
 
@@ -143,6 +147,7 @@ src/pdf/      PDF text and page picture extraction
 src/license/  signed license keys and plan limits
 src/server/   command line, local server, worker thread pool (Node only)
 src/extension/ Chrome extension: service worker, engine page and worker, page script, popup
+src/gateway/  masking gateway for Claude desktop: configuration, read only client, field masker, MCP server, sample system
 src/web/      the single page app
 bench/        synthetic data generator and scorer
 tests/        unit tests (Vitest) and a browser test (tests/e2e)

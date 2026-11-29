@@ -87,6 +87,9 @@ function parsePersonName(raw: string): ParsedName | null {
     if (parts.length === 0) return null;
     if (parts.length === 1) {
       family = parts;
+    } else if (/^\p{L}\.?$/u.test(parts[parts.length - 1])) {
+      // "Robert J." is a first name and a middle initial. The surname is not in the line.
+      given = parts;
     } else {
       let famStart = parts.length - 1;
       while (famStart > 1 && PARTICLES.has(fold(parts[famStart - 1].replace(/\.$/, '')))) famStart--;
@@ -245,13 +248,25 @@ export class Roster {
         }
       }
     }
+    // The same person can be on the list twice, once alone and once in a household line. They stay one entity so they get one token.
+    const famFolded = family.map((x) => fold(x));
+    if (famFolded.length && firstForms.size) {
+      const same = this.entities.find((x) => x.kind === 'person' && x.familyTokens.length === famFolded.length && x.familyTokens.every((t, i) => t === famFolded[i]) && [...firstForms].some((f) => x.firstForms.has(f)));
+      if (same) {
+        for (const g of givenForms) same.givenForms.add(g);
+        for (const f of firstForms) same.firstForms.add(f);
+        for (const a of altFamilies) if (!same.altFamilies.some((b) => b.join(' ') === a.join(' '))) same.altFamilies.push(a);
+        this.index(same);
+        return same;
+      }
+    }
     const e: NameEntity = {
       id: `p${this.nextId++}`,
       kind: 'person',
       display: cleanDisplay(display),
       givenForms,
       firstForms,
-      familyTokens: family.map((x) => fold(x)),
+      familyTokens: famFolded,
       altFamilies,
       orgTokens: [],
       type: 'NAME',
@@ -283,6 +298,12 @@ export class Roster {
         const sharedFamily = right.family;
         if (left.family.length === 0 || left.given.length === 0) {
           this.addPerson(couple[1], aliases, { family: sharedFamily });
+          this.addPerson(couple[2]);
+          return;
+        }
+        // Two full names joined by "and" ("Robert J. Whitfield and Margaret A. Whitfield") are two people.
+        if (right.given.length > 0 && right.family.length > 0 && left.given.length > 0 && left.family.length > 0) {
+          this.addPerson(couple[1], aliases);
           this.addPerson(couple[2]);
           return;
         }

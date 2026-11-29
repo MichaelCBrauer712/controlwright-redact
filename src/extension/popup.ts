@@ -55,6 +55,18 @@ async function refresh(): Promise<void> {
   $('licenseInfo').textContent = status.license.message;
 }
 
+/**
+ * After the engine is told to reload, it answers a status request a moment before its new client list state is in place.
+ * Ask again until the state has moved on from the old one, so the status line never keeps showing the list as it was.
+ */
+async function refreshUntil(changed: (s: EngineStatus) => boolean): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await refresh();
+    if (!status || changed(status)) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
 async function loadRosterBox(): Promise<void> {
   const local = await chrome.storage.local.get(STORE.rosterBlob);
   const session = await chrome.storage.session.get(STORE.rosterPass);
@@ -171,14 +183,14 @@ async function main(): Promise<void> {
     await chrome.storage.session.set({ [STORE.rosterPass]: pass });
     $<HTMLInputElement>('pass').value = '';
     await engine({ op: 'reload' });
-    await refresh();
+    await refreshUntil((s) => s.roster !== 'locked');
     await loadRosterBox();
   });
 
   $('lock').addEventListener('click', async () => {
     await chrome.storage.session.remove(STORE.rosterPass);
     await engine({ op: 'reload' });
-    await refresh();
+    await refreshUntil((s) => s.roster !== 'ready');
     await loadRosterBox();
   });
 

@@ -140,6 +140,18 @@ Privacy properties, each checked by `tests/e2e/test_extension.py` or by reading 
 
 Tests: `tests/extension-seal.test.ts` and `tests/extension-dom.test.ts` (Vitest, jsdom for the page helpers) and `tests/e2e/test_extension.py`, which loads the test build into Chrome for Testing, serves stand in pages at the real claude.ai, chatgpt.com, gemini.google.com and perplexity.ai addresses (a real ProseMirror editor, a plain editable box, a textarea that keeps its own state, one page with a policy that forbids inline styles), and checks masking, undo, shortcuts, stable tokens across prompts and sites, restore with and without a selection, engine restart, locking and a wrong passphrase, and the send guard (Enter and Send blocked with personal data, Send anyway, Mask now then send, clean messages, Cancel, a search box left alone, a ProseMirror editor, the guard switched off) and the file guard (clean and flagged text files through the picker, Cancel, Mask and attach, Attach anyway, a PDF, a dropped file, pasted pictures with and without text, the guard switched off). The test build (`CW_EXT_TEST=1`) differs only in having an open Shadow DOM so the test can see inside it.
 
+## Masking gateway (`src/gateway/`)
+
+A Node program that Claude desktop starts over standard input and output (the Model Context Protocol), packaged as a `.mcpb` extension file by `scripts/build-gateway.ts`. It shares the detection engine with everything else and adds five parts.
+
+* `config.ts` checks a firm's description of a system as untrusted input. Only GET operations exist in the format, `baseUrl` needs https (plain http only for this computer), and no credential may sit in the file.
+* `http.ts` is the only code that talks to a system. It sends GET, stays on the configured origin, does not follow redirects, caps the answer at 2 MB and 20 seconds, encodes path values, and never repeats what a system said in an error.
+* `fields.ts` masks a JSON answer in four steps: learn every name and identifier in typed fields so the notes beside them are recognised, mask typed fields, run the full detection on text fields (each distinct text once), then rename keys that are values in disguise and remove dropped fields. Account titles are cleaned before names are learned, so words such as IRA and JTWROS are never learned as people.
+* `gateway.ts` turns operations into tools, serialises calls (masking reads and changes the session), swaps tokens back to real values for handle parameters, fails closed (real value still present, or SSN, EIN or card shape found), writes finished documents through the restore step with no overwrite, keeps the audit log, and can keep the token map encrypted on disk.
+* `mcp.ts` and `main.ts` expose the tools through the MCP SDK and read the extension settings from the environment. Standard output is reserved for the protocol, so every message for a person goes to standard error.
+
+The PDF reader is replaced by a stub in this build, which makes the package about 1.8 MB with the name model. Tests: `tests/gateway*.test.ts` (units and an in memory MCP client) and `tests/e2e/gateway-stdio.ts`, which unpacks the built `.mcpb` and drives it over stdio with a real MCP client. The sample system in `sample.ts` is invented and does not match any vendor's interface.
+
 ## Plan for the full tier
 
 Done: speed (worker pool), local service and command line, single tenant container files, license keys, Chrome extension, industry profiles, team rules files, reading scans, hosted account site code (`hosted/`, not deployed). Still open: deploying the hosted site (needs approval, pricing and legal text), building the container image on a host with Docker, real sample evaluation.

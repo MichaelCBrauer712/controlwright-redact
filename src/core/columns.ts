@@ -141,7 +141,7 @@ export async function planTable(rows: string[][], opts: DetectOptions = {}): Pro
   return { headerRow, columns };
 }
 
-function normalizeKey(type: EntityType, value: string): string {
+export function normalizeKey(type: EntityType, value: string): string {
   switch (type) {
     case 'ACCOUNT':
     case 'SSN':
@@ -162,7 +162,7 @@ function normalizeKey(type: EntityType, value: string): string {
 
 const NAME_FILLER = new Set(['and', 'jt', 'ten', 'tod', 'ira', 'roth', 'rollover', 'trust', 'trustee', 'ttee', 'fbo', 'for', 'the', 'of', 'dtd', 'u', 'a', 'sep', 'inherited', 'beneficiary', 'bene', 'custodian', 'cust', 'ucma', 'utma', 'estate', 'c', 'o']);
 
-async function maskNameCell(cell: string, vault: Vault, opts: DetectOptions): Promise<{ text: string; spans: Span[] }> {
+export async function maskNameCell(cell: string, vault: Vault, opts: DetectOptions): Promise<{ text: string; spans: Span[] }> {
   // A name column is masked whole, so the slower name model adds nothing here.
   const res = await maskText(cell, vault, { ...opts, guessNames: true, detectors: withoutNameGuessers(opts) });
   // Mask any remaining capitalised words: in a name column they are almost certainly part of a name.

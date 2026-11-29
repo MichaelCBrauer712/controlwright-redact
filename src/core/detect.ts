@@ -92,50 +92,72 @@ function adoptRosterIdentity(text: string, spans: Span[], roster: Roster, firstN
  */
 function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
   type Seed = { key: string; form: 'first' | 'last' | 'full' } | null;
-  const seeds = new Map<string, Seed>();
-  const add = (word: string, key: string, form: 'first' | 'last' | 'full') => {
-    const f = fold(word);
-    const prev = seeds.get(f);
-    if (prev === undefined) seeds.set(f, { key, form });
-    else if (prev && prev.key !== key) {
-      // "Mr. Hendricks" and "Robert Hendricks" are one person: the word keeps the longer name's identity.
-      const a = prev.key.startsWith('text:') ? prev.key.slice(5) : null;
-      const b = key.startsWith('text:') ? key.slice(5) : null;
-      if (a && b && (a.endsWith(' ' + b) || b.endsWith(' ' + a))) {
-        const longer = a.length >= b.length ? prev.key : key;
-        const words = longer.slice(5).split(' ');
-        seeds.set(f, { key: longer, form: fold(words[words.length - 1]) === f ? 'last' : fold(words[0]) === f ? 'first' : 'full' });
-      } else seeds.set(f, null); // two different people share the word
+  /** Words that name a person already found. `minConfidence` decides which found names count as the source. */
+  const buildSeeds = (minConfidence: number): Map<string, Seed> => {
+    const seeds = new Map<string, Seed>();
+    const add = (word: string, key: string, form: 'first' | 'last' | 'full') => {
+      const f = fold(word);
+      const prev = seeds.get(f);
+      if (prev === undefined) seeds.set(f, { key, form });
+      else if (prev && prev.key !== key) {
+        // "Mr. Hendricks" and "Robert Hendricks" are one person: the word keeps the longer name's identity.
+        const a = prev.key.startsWith('text:') ? prev.key.slice(5) : null;
+        const b = key.startsWith('text:') ? key.slice(5) : null;
+        if (a && b && (a.endsWith(' ' + b) || b.endsWith(' ' + a))) {
+          const longer = a.length >= b.length ? prev.key : key;
+          const words = longer.slice(5).split(' ');
+          seeds.set(f, { key: longer, form: fold(words[words.length - 1]) === f ? 'last' : fold(words[0]) === f ? 'first' : 'full' });
+        } else seeds.set(f, null); // two different people share the word
+      }
+    };
+    for (const s of spans) {
+      if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey || s.confidence < minConfidence) continue;
+      const words = (text.slice(s.start, s.end).match(/[\p{L}][\p{L}'\u2019-]*/gu) ?? []).filter((w) => w.length >= 2 && !isTitleWord(fold(w)));
+      if (words.length === 1) {
+        // A single name found because of a strong cue ("Dear Mr. Okafor", "her mother Thuy") is the same person when it comes up again.
+        const f1 = fold(words[0]);
+        if (f1.length >= 3 && !COMMON_WORDS.has(f1) && !isOrgWord(f1) && !isFirmWord(f1)) add(words[0], s.entityKey, 'full');
+        continue;
+      }
+      const first = words[0];
+      const last = words[words.length - 1];
+      const ff = fold(first);
+      const lf = fold(last);
+      if (ff === lf) continue;
+      if (ff.length >= 3 && !COMMON_WORDS.has(ff) && !isOrgWord(ff) && !isFirmWord(ff)) add(first, s.entityKey, 'first');
+      if (lf.length >= 4 && !COMMON_WORDS.has(lf) && !isOrgWord(lf) && !isFirmWord(lf)) add(last, s.entityKey, 'last');
     }
+    return seeds;
   };
-  for (const s of spans) {
-    if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey || s.confidence < 0.7) continue;
-    const words = (text.slice(s.start, s.end).match(/[\p{L}][\p{L}'\u2019-]*/gu) ?? []).filter((w) => w.length >= 2 && !isTitleWord(fold(w)));
-    if (words.length === 1) {
-      // A single name found because of a strong cue ("Dear Mr. Okafor", "her mother Thuy") is the same person when it comes up again.
-      const f1 = fold(words[0]);
-      if (f1.length >= 3 && !COMMON_WORDS.has(f1) && !isOrgWord(f1) && !isFirmWord(f1)) add(words[0], s.entityKey, 'full');
-      continue;
-    }
-    const first = words[0];
-    const last = words[words.length - 1];
-    const ff = fold(first);
-    const lf = fold(last);
-    if (ff === lf) continue;
-    if (ff.length >= 3 && !COMMON_WORDS.has(ff) && !isOrgWord(ff) && !isFirmWord(ff)) add(first, s.entityKey, 'first');
-    if (lf.length >= 4 && !COMMON_WORDS.has(lf) && !isOrgWord(lf) && !isFirmWord(lf)) add(last, s.entityKey, 'last');
-  }
+  // Finding new words to mask needs a firm source (0.7). Giving an already masked word the same number as the person it
+  // belongs to changes nothing about what is masked, so any kept name can be the source for that.
+  const seeds = buildSeeds(0.7);
+  const linkSeeds = buildSeeds(0);
   const out: Span[] = [];
-  if (seeds.size === 0) return out;
+  if (seeds.size === 0 && linkSeeds.size === 0) return out;
   const ranges = allowRanges(text, ctx);
   for (const m of text.matchAll(/(?<![\p{L}\p{N}'\u2019-])[\p{L}][\p{L}-]*/gu)) {
-    const seed = seeds.get(fold(m[0]));
-    if (!seed) continue;
+    const f = fold(m[0]);
+    const seed = seeds.get(f);
+    const link = linkSeeds.get(f);
+    if (!seed && !link) continue;
     const start = m.index!;
     const end = start + m[0].length;
-    if (spans.some((s) => s.start < end && start < s.end) || ranges.some((r) => start >= r.a && end <= r.b)) continue;
+    if (ranges.some((r) => start >= r.a && end <= r.b)) continue;
     const next = /^[ \t]+([\p{L}][\p{L}-]*)/u.exec(text.slice(end, end + 40));
     if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1])))) continue;
+    const clash = spans.find((s) => s.start < end && start < s.end);
+    if (clash) {
+      // The word already has its own span, such as "Mr. Hendricks" found by a title cue or the model. When that span is just this
+      // word, it is the person found earlier, so it takes that person's token and not a new number.
+      if (link && clash.type === 'NAME' && clash.start === start && clash.end === end && clash.source !== 'roster' && clash.source !== 'manual' && clash.entityKey !== link.key) {
+        clash.entityKey = link.key;
+        clash.form = link.form;
+        clash.reason = `${clash.reason ?? 'Name'} (same person as earlier in this text)`;
+      }
+      continue;
+    }
+    if (!seed) continue;
     // "janet" next to a found "moreau" is one name: join them so they share one token.
     const before = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.end <= start && /^[ \t]+$/.test(text.slice(s.end, start)));
     const after = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.start >= end && /^[ \t]+$/.test(text.slice(end, s.start)));

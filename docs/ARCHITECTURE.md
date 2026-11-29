@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (built, now 0.11.1).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
+* **Light tier (built, now 0.11.2).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
@@ -38,7 +38,7 @@ How the model and the rules combine (`detect.ts`):
 
 * Name columns in tables skip the model, because the column plan masks them whole. Columns marked as IDs only skip it too.
 * Detectors flagged `guessesNames` are skipped when name guessing is off.
-* Name memory (`nameMemory` in `detect.ts`): once the model or a context rule finds "Tom Nguyen", a later "Tom" or "Nguyen" in the same text is the same person and shares the token. A name found by a strong cue ("Dear Mr. Okafor", "her mother Thuy") is remembered the same way. Hits next to a firm word ("Cook Wealth Partners") or inside an allowlisted firm are left alone.
+* Name memory (`nameMemory` in `detect.ts`): once the model or a context rule finds "Tom Nguyen", a later "Tom" or "Nguyen" in the same text is the same person and shares the token. A name found by a strong cue ("Dear Mr. Okafor", "her mother Thuy") is remembered the same way. Hits next to a firm word ("Cook Wealth Partners") or inside an allowlisted firm are left alone. A word that already has its own span, such as "Mr. Hendricks" found by a title cue, is given the earlier person's token when it is just that word and the person is the only one with that word in the text ("[NAME_1_LAST]"). Any kept name can be the source for this link, because it changes only the number and masks nothing new; finding new words to mask still needs a firm source (confidence 0.7). Two different people who share the word are never linked. The link works inside one text. A bare surname in a later paste is not linked to a full name from an earlier paste, because the token store would have to guess who the surname means and a wrong guess restores the wrong name.
 
 ### Roster matching (`roster.ts`, `rosterMatch.ts`)
 

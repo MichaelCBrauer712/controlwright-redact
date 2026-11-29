@@ -68,6 +68,14 @@ async def main():
         status = await page.inner_text("#rosterStatus")
         check("roster loads", "Loaded" in status, status)
 
+        # a stray heading line is left out and the page says so
+        await page.fill("#rosterText", "SSN\nRobert J. Smith | Bob")
+        await page.click("#rosterApply")
+        status_note = await page.inner_text("#rosterStatus")
+        check("a heading line in the client list is reported on the page", "Loaded: 1 person" in status_note and "Line 1" in status_note and "left out" in status_note, status_note)
+        await page.click("#rosterSample")
+        await page.click("#rosterApply")
+
         # text scrub
         await page.click("#tab-scrub")
         text = "Spoke with Bob Smith today and his wife Mary. SSN 123-45-6789, account 1234-5678. Mike Torres will call. Attorney Jane Whitfield has the trust documents.\n\nThanks,\nDana Reyes"

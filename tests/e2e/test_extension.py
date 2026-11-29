@@ -123,6 +123,20 @@ async def main():
         st2 = await pop.inner_text("#status")
         check("status counts the loaded client list", "Client list loaded (" in st2, st2)
 
+        # A stray heading line in the client list is left out and the popup says so.
+        await pop.fill("#roster", "SSN\nRobert J. Hendricks | Bob\nHendricks Family Trust")
+        await pop.click("#saveRoster")
+        noted = await poll(lambda: pop.evaluate("document.getElementById('status').innerText.includes('column heading')"))
+        st_note = await pop.inner_text("#status")
+        check("a heading line in the client list is reported in the popup", noted, st_note)
+        check("the note names the line and says it was left out", "Line 1" in st_note and '"SSN"' in st_note and "left out" in st_note, st_note)
+        check("the list still loads with the real client", "Client list loaded (1 person)" in st_note, st_note)
+        check("the save message points to the notes", "Notes about the list" in await pop.inner_text("#rosterMsg"), await pop.inner_text("#rosterMsg"))
+        await pop.fill("#roster", "Robert J. Hendricks | Bob\nHendricks Family Trust")
+        await pop.click("#saveRoster")
+        clean = await poll(lambda: pop.evaluate("(() => { const t = document.getElementById('status').innerText; return t.includes('Client list loaded') && !t.includes('column heading'); })()"))
+        check("the note goes away once the heading line is removed", clean, await pop.inner_text("#status"))
+
         # The older checks below press Enter inside the editor to make a new paragraph, so the send guard is off for them.
         await pop.uncheck("#sendGuard")
         await poll(lambda: pop.evaluate("chrome.storage.local.get('settings').then(r => !!r.settings && r.settings.sendGuard === false)"))

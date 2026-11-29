@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { isProfileId } from '../core/profiles.js';
-import { Roster } from '../core/roster.js';
+import { Roster, formatRosterWarnings } from '../core/roster.js';
 import { Session } from '../core/session.js';
 import { Vault } from '../core/vault.js';
 import { NameModel } from '../model/index.js';
@@ -13,7 +13,7 @@ declare const __VERSION__: string;
 const session = new Session();
 let model: NameModel | null = null;
 let modelState: Pick<EngineStatus, 'model' | 'modelMessage'> = { model: 'missing', modelMessage: 'Not loaded yet.' };
-let rosterState: Pick<EngineStatus, 'roster' | 'rosterLines' | 'rosterMessage'> = { roster: 'none', rosterLines: 0, rosterMessage: '' };
+let rosterState: Pick<EngineStatus, 'roster' | 'rosterLines' | 'rosterMessage' | 'rosterWarnings'> = { roster: 'none', rosterLines: 0, rosterMessage: '', rosterWarnings: [] };
 let hadCheckpoint = false;
 
 async function configure(c: WorkerInit | WorkerConfig): Promise<void> {
@@ -29,14 +29,14 @@ async function configure(c: WorkerInit | WorkerConfig): Promise<void> {
     guessNames: c.team?.guessNames ?? true,
   };
   session.license = await stateFor(c.licenseKey);
-  rosterState = { roster: c.rosterState, rosterLines: 0, rosterMessage: c.rosterMessage };
+  rosterState = { roster: c.rosterState, rosterLines: 0, rosterMessage: c.rosterMessage, rosterWarnings: [] };
   session.roster = new Roster();
   if (c.roster) {
     try {
       const stats = session.setRoster(c.roster);
-      rosterState = { roster: 'ready', rosterLines: stats.people ?? 0, rosterMessage: '' };
+      rosterState = { roster: 'ready', rosterLines: stats.people ?? 0, rosterMessage: '', rosterWarnings: formatRosterWarnings(session.roster.warnings) };
     } catch (e) {
-      rosterState = { roster: 'error', rosterLines: 0, rosterMessage: (e as Error).message };
+      rosterState = { roster: 'error', rosterLines: 0, rosterMessage: (e as Error).message, rosterWarnings: [] };
     }
   }
 }

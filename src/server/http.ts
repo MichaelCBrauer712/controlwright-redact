@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { PROFILE_IDS, isProfileId } from '../core/index.js';
+import { PROFILE_IDS, formatRosterWarnings, isProfileId } from '../core/index.js';
 import { LimitError } from '../license/license.js';
 import { PdfError } from '../pdf/extract.js';
 import type { RedactService } from './service.js';
@@ -92,7 +92,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
       const parts = path.split('/').filter(Boolean); // v1, sessions, id, action
       if (req.method === 'POST' && path === '/v1/sessions') {
         const b = await readJson(req, max);
-        const { id, roster } = service.newSession({
+        const { id, roster, session: created } = service.newSession({
           roster: b.roster === undefined ? undefined : str(b.roster, 'roster'),
           strict: typeof b.strict === 'boolean' ? b.strict : undefined,
           model: b.model === false ? false : true,
@@ -101,7 +101,7 @@ export function startHttp(service: RedactService, cfg: HttpConfig): Promise<Serv
           firstNamesAlone: typeof b.firstNamesAlone === 'boolean' ? b.firstNamesAlone : undefined,
           profiles: profilesOf(b),
         });
-        return json(res, 201, { sessionId: id, roster });
+        return json(res, 201, { sessionId: id, roster, rosterWarnings: formatRosterWarnings(created.roster.warnings) });
       }
       // One shot: scrub or restore without keeping anything afterwards
       if (req.method === 'POST' && path === '/v1/scrub') {

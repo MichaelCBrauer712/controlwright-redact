@@ -49,6 +49,7 @@ async function refresh(): Promise<void> {
     error: ['bad', status.rosterMessage || 'The client list could not be used.'],
   };
   items.push(line(...rosterText[status.roster]));
+  for (const w of status.rosterWarnings ?? []) items.push(line('warn', w));
   items.push(line('ok', `${status.tokens} token${status.tokens === 1 ? '' : 's'} remembered this browser session.`));
   $('status').replaceChildren(...items);
   $('licenseInfo').textContent = status.license.message;
@@ -153,7 +154,8 @@ async function main(): Promise<void> {
     $<HTMLInputElement>('pass').value = '';
     const r = await engine({ op: 'reload' });
     await refresh();
-    say('rosterMsg', r.ok ? 'Saved encrypted and loaded.' : r.error, r.ok ? 'good' : 'bad');
+    const notes = status?.rosterWarnings?.length ?? 0;
+    say('rosterMsg', r.ok ? `Saved encrypted and loaded.${notes ? ' Notes about the list are in the status above.' : ''}` : r.error, r.ok ? 'good' : 'bad');
     if (status?.roster === 'error') say('rosterMsg', status.rosterMessage, 'bad');
   });
 

@@ -58,6 +58,8 @@ export interface EngineStatus {
   roster: 'none' | 'locked' | 'ready' | 'error';
   rosterLines: number;
   rosterMessage: string;
+  /** Short notes about lines or columns of the client list that were left out or changed. */
+  rosterWarnings: string[];
   tokens: number;
   license: { status: string; plan: string; message: string };
   version: string;

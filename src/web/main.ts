@@ -1,4 +1,4 @@
-import { PROFILES, PROFILE_IDS, RulesError, Session, Vault, emptyRules, openRules, parseCsv, sealRules, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan, type TeamRules } from '../core/index.js';
+import { PROFILES, PROFILE_IDS, RulesError, Session, formatRosterWarnings, Vault, emptyRules, openRules, parseCsv, sealRules, type ColumnAction, type EntityType, type Overrides, type SheetPlan, type TablePlan, type TeamRules } from '../core/index.js';
 import { TYPE_WORDS } from '../core/types.js';
 import { NameModel } from '../model/index.js';
 import modelBytes from '../../models/name-model/name-model.cwnm';
@@ -148,7 +148,9 @@ function applyRoster(): void {
   if (stats.ids) bits.push(`${stats.ids} account or ID values`);
   if (stats.allow) bits.push(`${stats.allow} never hide`);
   const total = stats.people + stats.orgs + stats.ids;
-  setStatus('rosterStatus', total ? `Loaded: ${bits.join(', ')}.` : 'The list is empty. Names will be found by patterns and context only.', total ? 'ok' : 'warn');
+  const notes = formatRosterWarnings(session.roster.warnings);
+  const base = total ? `Loaded: ${bits.join(', ')}.` : 'The list is empty. Names will be found by patterns and context only.';
+  setStatus('rosterStatus', notes.length ? `${base} ${notes.join(' ')}` : base, total && !notes.length ? 'ok' : 'warn');
   const chip = $('rosterChip');
   chip.textContent = total ? `${stats.people + stats.orgs} loaded` : 'none';
   chip.classList.toggle('ok', total > 0);

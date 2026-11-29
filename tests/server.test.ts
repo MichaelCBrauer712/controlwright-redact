@@ -38,6 +38,17 @@ describe('local server', () => {
     expect((await call('POST', '/v1/scrub', { text: 'x' }, 'wrong')).status).toBe(401);
   });
 
+  it('reports lines of the client list that were left out', async () => {
+    const clean = await call('POST', '/v1/sessions', { roster: 'Robert J. Hendricks | Bob' });
+    expect(clean.json.rosterWarnings).toEqual([]);
+    const s = await call('POST', '/v1/sessions', { roster: 'SSN\nRobert J. Hendricks | Bob' });
+    expect(s.status).toBe(201);
+    expect(s.json.roster.people).toBe(1);
+    expect(s.json.rosterWarnings).toHaveLength(1);
+    expect(s.json.rosterWarnings[0]).toContain('Line 1');
+    expect(s.json.rosterWarnings[0]).toContain('left out');
+  });
+
   it('masks and restores through a session', async () => {
     const s = await call('POST', '/v1/sessions', { roster: 'Robert J. Hendricks | Bob' });
     expect(s.status).toBe(201);

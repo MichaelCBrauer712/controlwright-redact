@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (built, now 0.10.1).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
+* **Light tier (built, now 0.11.0).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
@@ -43,6 +43,8 @@ How the model and the rules combine (`detect.ts`):
 ### Roster matching (`roster.ts`, `rosterMatch.ts`)
 
 Names are indexed by family name, given name forms (with a nickname table) and organizations. Pass 1 finds surnames (exact, plural, or within a small edit distance) and extends left and right into full names. Pass 2 finds first names alone, gated by a list of common words. Pass 3 finds trusts and companies. A surname followed by a firm word ("Bishop Capital Partners") is treated as a firm.
+
+The list is vetted line by line as it loads (`Roster.vet`). A line made only of heading words (name, client, SSN, notes, status and similar), a line ending in a colon, or a long line of ordinary lower case words is left out, and an ID label next to a name ("SSN Whitfield") is dropped from the name. A table whose header has some columns the tool does not read is still used, with the skipped columns named. Each case adds a `RosterWarning` with the line number the person typed, and `formatRosterWarnings` turns them into short sentences for the page, the extension popup (`rosterWarnings` in the engine status), the command line and the hosted API (`rosterWarnings` on session creation). Before this check, a lone "SSN" line made every "SSN" in a prompt come out as a name token.
 
 ### Tables (`columns.ts`, `xlsx.ts`)
 

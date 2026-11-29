@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { PROFILE_IDS, PROFILES, Session, Vault, checkRules, emptyRules, isProfileId, openRules, sealRules, type TeamRules } from '../core/index.js';
+import { PROFILE_IDS, PROFILES, Session, Vault, checkRules, emptyRules, formatRosterWarnings, isProfileId, openRules, sealRules, type TeamRules } from '../core/index.js';
 import { describeLimit, LimitError, type LicenseState } from '../license/license.js';
 import { ENFORCED, stateFor } from '../license/config.js';
 import { startHttp } from './http.js';
@@ -166,6 +166,7 @@ export async function main(argv: string[]): Promise<number> {
     const service = new RedactService({ modelBytes, workerFile: modelBytes ? workerPath() : undefined, threads, license, rules, ocr });
     try {
       const { session } = service.newSession({ roster: typeof flags.roster === 'string' ? readFileSync(flags.roster, 'utf8') : undefined, strict: flags.strict === true ? true : undefined, profiles });
+      for (const w of formatRosterWarnings(session.roster.warnings, 8)) console.error(`Client list note: ${w}`);
       const ext = extname(file).toLowerCase();
       const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'scrubbed', ext === '.pdf' ? '.txt' : undefined);
       let summary = '';
@@ -258,13 +259,15 @@ export async function main(argv: string[]): Promise<number> {
       if (!file || !existsSync(file)) throw new Error('Give the rules file to show.');
       const { rules, warnings } = await openRules(readFileSync(file, 'utf8'), rulesPassphrase(flags));
       const lines = rules.roster.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).length;
-      const stats = new Session().setRoster(rules.roster);
+      const checked = new Session();
+      const stats = checked.setRoster(rules.roster);
       console.log(`${rules.name} (${rules.updated})${rules.note ? `: ${rules.note}` : ''}`);
       console.log(`Industries: ${rules.profiles.length ? rules.profiles.map((id) => PROFILES[id as keyof typeof PROFILES].name).join(', ') : 'none'}`);
       console.log(`Client list: ${lines} line(s), ${stats.people} people, ${stats.orgs} trusts or companies, ${stats.ids} ID values`);
       console.log(`Never hide: ${rules.allowlist.length}. Patterns: ${rules.customPatterns.length}. Column rules: ${rules.columnRules.length}.`);
       console.log(`Strict: ${rules.strict ? 'yes' : 'no'}. Hide every date: ${rules.maskAllDates ? 'yes' : 'no'}.`);
       for (const w of warnings) console.log(`Note: ${w}`);
+      for (const w of formatRosterWarnings(checked.roster.warnings, 8)) console.log(`Client list note: ${w}`);
       return 0;
     }
     if (sub === 'build') {
@@ -289,6 +292,9 @@ export async function main(argv: string[]): Promise<number> {
         strict: flags.strict === true,
         maskAllDates: flags['all-dates'] === true,
       }).rules;
+      const listCheck = new Session();
+      listCheck.setRoster(rules.roster);
+      for (const w of formatRosterWarnings(listCheck.roster.warnings, 8)) console.error(`Client list note: ${w}`);
       writeFileSync(flags.out, await sealRules(rules, rulesPassphrase(flags)));
       console.log(`Wrote ${flags.out}. Share the passphrase by a different route than the file.`);
       return 0;

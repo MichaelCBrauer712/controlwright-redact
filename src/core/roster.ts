@@ -27,6 +27,27 @@ export interface IdEntry {
   variants: string[];
 }
 
+/** Something that looked wrong in the client list. `line` is the line number in what the user typed, or null for the whole list. */
+export interface RosterWarning {
+  line: number | null;
+  message: string;
+}
+
+/** Words that head a column or a section of a client list. A line made only of these is not a person. */
+const HEADING_WORDS = new Set(
+  `name names client clients customer customers household households owner owners account accounts acct number num no id ids ssn tin ein itin dob birth birthday date dates
+   social security tax email emails phone phones cell mobile address addresses street city state zip notes note comment comments list total totals type types value values
+   first last middle full given family alias aliases nickname nicknames trust trusts status description amount balance advisor of and or`.split(/\s+/),
+);
+
+/** ID label words. Next to a name they are a label, never part of the name. */
+const ID_LABELS = new Set(['ssn', 'dob', 'ein', 'tin', 'itin', 'aba', 'acct', 'pin', 'cvv']);
+
+const MAX_NAME_WORDS = 8;
+
+/** Small words that stay lower case inside a long trust or company name. */
+const TITLE_CONNECTORS = new Set(['of', 'and', 'the', 'for', 'dated', 'under', 'u', 'a', 'd', 'f', 'b', 'o', 'dtd', 'in', 'on']);
+
 const PARTICLES = new Set(['van', 'von', 'de', 'del', 'della', 'di', 'da', 'la', 'le', 'du', 'der', 'den', 'st', 'san', 'bin', 'al', 'el', 'mc', 'mac']);
 
 const ID_PREFIX = /^(NAME|TRUST|SSN|EIN|ACCOUNT|ACCT|EMAIL|PHONE|ADDRESS|POLICY|CLAIM|CASE|MRN|MEMBER|LICENSE|PASSPORT|VIN|CLIENTID|ALLOW|IGNORE)\s*:\s*(.+)$/i;
@@ -118,6 +139,8 @@ export class Roster {
   familyIndex = new Map<string, NameEntity[]>();
   givenIndex = new Map<string, NameEntity[]>();
   orgIndex = new Map<string, NameEntity[]>();
+  /** Lines and columns that were left out or changed because they did not look like part of a client list. */
+  warnings: RosterWarning[] = [];
   private nextId = 1;
 
   get people(): NameEntity[] {
@@ -270,20 +293,23 @@ export class Roster {
 
   static parse(text: string): Roster {
     const r = new Roster();
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-    if (lines.length === 0) return r;
-    if (r.tryCsv(text, lines)) return r;
-    for (const line of lines) r.parseLine(line);
+    const numbered = text
+      .split(/\r?\n/)
+      .map((l, i) => ({ line: l.trim(), n: i + 1 }))
+      .filter((x) => x.line && !x.line.startsWith('#'));
+    if (numbered.length === 0) return r;
+    if (r.tryCsv(text, numbered.map((x) => x.line))) return r;
+    for (const { line, n } of numbered) r.parseLine(line, n);
     return r;
   }
 
-  private parseLine(line: string): void {
+  private parseLine(line: string, n: number | null = null): void {
     const pm = ID_PREFIX.exec(line);
     if (pm) {
       const kind = pm[1].toUpperCase();
       const value = pm[2].trim();
       if (kind === 'ALLOW' || kind === 'IGNORE') this.allow.push(fold(value));
-      else if (kind === 'NAME') this.parseNameWithAliases(value);
+      else if (kind === 'NAME') this.parseNameWithAliases(value, n);
       else if (kind === 'TRUST') this.addOrg(value);
       else this.addId(kind === 'ACCT' ? 'ACCOUNT' : (kind as EntityType), value);
       return;
@@ -291,13 +317,49 @@ export class Roster {
     if (/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(line)) return this.addId('EMAIL', line);
     if (/^\d{3}-\d{2}-\d{4}$/.test(line)) return this.addId('SSN', line);
     if (/^[A-Za-z]?\d[\d\s-]{4,}\d$/.test(line) || /^[A-Z]\d{2}-\d{6}$/.test(line)) return this.addId('ACCOUNT', line);
-    this.parseNameWithAliases(line);
+    this.parseNameWithAliases(line, n);
   }
 
-  private parseNameWithAliases(value: string): void {
+  /** Decide whether a name line is really a name. Returns the text to use, or null to leave the line out. */
+  private vet(namePart: string, n: number | null): string | null {
+    const text = cleanDisplay(namePart);
+    if (!text) return null;
+    const shown = text.length > 40 ? `${text.slice(0, 40)}...` : text;
+    const raw = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const words = raw.map((w) => fold(w));
+    if (/:$/.test(text) && words.length <= 4) {
+      this.warnings.push({ line: n, message: `"${shown}" looks like a section heading, so it was left out.` });
+      return null;
+    }
+    if (words.length > 0 && words.every((w) => HEADING_WORDS.has(w))) {
+      this.warnings.push({ line: n, message: `"${shown}" looks like a column heading, not a person, so it was left out.` });
+      return null;
+    }
+    const parts = text.split(' ');
+    if (parts.length > 1) {
+      const key = (p: string) => fold(p.replace(/[^\p{L}\p{N}]/gu, ''));
+      const first = ID_LABELS.has(key(parts[0]));
+      const last = !first && ID_LABELS.has(key(parts[parts.length - 1]));
+      if (first || last) {
+        const label = first ? parts[0] : parts[parts.length - 1];
+        const rest = (first ? parts.slice(1) : parts.slice(0, -1)).join(' ');
+        this.warnings.push({ line: n, message: `"${label}" is a label, not part of a name. Using "${rest}" from "${shown}".` });
+        return rest;
+      }
+    }
+    const lower = raw.filter((w) => /^\p{Ll}/u.test(w) && !TITLE_CONNECTORS.has(fold(w))).length;
+    if (words.length > MAX_NAME_WORDS && (!looksLikeOrg(text) || lower >= 3)) {
+      this.warnings.push({ line: n, message: `"${shown}" has ${words.length} words and does not look like a name, so it was left out.` });
+      return null;
+    }
+    return text;
+  }
+
+  private parseNameWithAliases(value: string, n: number | null = null): void {
     const [namePart, aliasPart] = value.split('|');
     const aliases = aliasPart ? aliasPart.split(/[,;]/).map((a) => a.trim()).filter(Boolean) : [];
-    this.addNameLine(namePart, aliases);
+    const name = this.vet(namePart, n);
+    if (name) this.addNameLine(name, aliases);
   }
 
   private tryCsv(text: string, lines: string[]): boolean {
@@ -308,7 +370,12 @@ export class Roster {
     if (!header || header.length < 2) return false;
     const known = /^(name|client|client name|household|owner|account name|full name|first name|last name|given name|family name|alias|aliases|nickname|nicknames|account|account number|account no|acct|acct no|ssn|social security|tax id|ein|email|e mail|phone|cell|mobile|address|street address|type|value|trust|allow)$/;
     const matched = header.filter((h) => known.test(h)).length;
-    if (matched < Math.ceil(header.length / 2) || matched === 0) return false;
+    if (matched === 0) return false;
+    const skipped = (table.rows[0] ?? []).map((h, i) => ({ h: h.trim(), ok: known.test(header[i] ?? '') })).filter((c) => c.h && !c.ok).map((c) => c.h);
+    if (skipped.length) {
+      const shown = skipped.slice(0, 6).map((h) => `"${h}"`).join(', ');
+      this.warnings.push({ line: 1, message: `${skipped.length === 1 ? 'This column is' : 'These columns are'} not read, so ${skipped.length === 1 ? 'it was' : 'they were'} skipped: ${shown}${skipped.length > 6 ? ' and more' : ''}.` });
+    }
     const idx = (re: RegExp) => header.map((h, i) => (re.test(h) ? i : -1)).filter((i) => i >= 0);
     const nameCols = idx(/^(name|client|client name|household|owner|account name|full name|trust)$/);
     const firstCols = idx(/^(first name|given name)$/);
@@ -352,4 +419,11 @@ export class Roster {
     }
     return true;
   }
+}
+
+/** Turn warnings into short sentences for a status line. Shows the first few and counts the rest. */
+export function formatRosterWarnings(warnings: RosterWarning[], max = 4): string[] {
+  const out = warnings.slice(0, max).map((w) => (w.line ? `Line ${w.line}: ${w.message}` : w.message));
+  if (warnings.length > max) out.push(`And ${warnings.length - max} more.`);
+  return out;
 }

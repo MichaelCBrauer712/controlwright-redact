@@ -4,7 +4,7 @@ Mask client data before it goes into an AI tool, then put the real values back a
 
 Built for registered investment advisers and other firms that handle client names, account numbers and tax IDs. Everything runs inside the browser tab. Nothing is uploaded, stored or sent anywhere, and the page is blocked by its own security policy from making network requests.
 
-Status: 0.11.0. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
+Status: 0.11.1. The page, the command line and local server, Word and PDF files, industry profiles, shared team rules files, reading of scans and pictures (command line and server), signed license keys and a Chrome extension with a send guard and a file guard are built. The hosted site and the container image are written but not deployed or built. See `docs/ARCHITECTURE.md`.
 
 ## What it does
 
@@ -45,7 +45,7 @@ The extension masks the box you type in on ChatGPT, Claude, Gemini, Perplexity, 
 npm run build:ext      # writes dist/extension/ and dist/controlwright-redact-extension-<version>.zip
 ```
 
-Install it while it is not in the Chrome Web Store: open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and pick the `dist/extension` folder (or unzip the zip and pick that folder).
+Install it while it is not in the Chrome Web Store: open `chrome://extensions`, turn on Developer mode, choose Load unpacked, and pick the `dist/extension` folder (or unzip the zip and pick that folder). To update, unzip the new version over the same folder (or any folder) and press the reload arrow on the extension's card. Since 0.11.1 the extension has a fixed ID (`nemcpibioikcnoboigaaeaiohodlafac`), so the saved client list and settings carry over to a new version from any folder. Copies loaded before 0.11.1 had an ID that came from their folder, so move the client list across once by hand: open the old copy's popup, unlock the list, copy it, then paste it into the new copy and save.
 
 How it is used:
 

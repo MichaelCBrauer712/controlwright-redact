@@ -4,6 +4,7 @@
   "version": "__VERSION__",
   "description": "Masks client names, account numbers and other personal data in your AI prompts before you send them, and restores them in the reply. Runs entirely in your browser.",
   "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAj/1Fd+sjFPcMqhdn+WN3MQtz36CpILaDW5EIMlGIf9vv9SXqhmMoL92b+7I0RYe8S57JUzlTMPNtjbaaKVq3Dg6Kdnxd51Xh2oHr5wM3hk5eWbAwbGNcauA85ustbDS/SSDOCTmshTdxwgMyk8ugrNPNTC7swJiaTJNTuTNWqWWtvM4cgkox/u45bqV1xrW+u6M6pd44ax//fsWfDKhuXVgBuJ6VAgNhSRHnSqVvyrQaWuVvCb1ZtEOSC15NLEg4EZPL0URWrK4XHIB7p903jYIWpRU7JFDU9CsRgIhO/7+UdSmVGwhKGA2YUZLBu1QFzZwpnTSOvS7sgSmPY7tzlwIDAQAB",
   "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
     "default_title": "Controlwright Redact",

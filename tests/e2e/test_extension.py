@@ -104,6 +104,7 @@ async def main():
         sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event("serviceworker")
         ext_id = sw.url.split("/")[2]
         check("extension loaded with its service worker", ext_id and sw.url.endswith("sw.js"), sw.url)
+        check("the extension has its pinned ID, whatever folder it is loaded from", ext_id == "nemcpibioikcnoboigaaeaiohodlafac", ext_id)
 
         # ---- popup: status, then save an encrypted client list
         pop = await ctx.new_page()

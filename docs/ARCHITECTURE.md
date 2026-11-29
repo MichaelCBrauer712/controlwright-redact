@@ -4,7 +4,7 @@
 
 The most accurate masking that can run entirely on the user's machine, in two tiers that share one engine.
 
-* **Light tier (built, now 0.11.0).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
+* **Light tier (built, now 0.11.1).** One HTML file. Roster matching, validated patterns, context rules, industry profiles, a built in name model, spreadsheets, Word and PDF, review screen, reversible tokens, shared team rules files. The same engine also runs as a command line and local server (which also read scans and pictures), and as a Chrome extension.
 * **Full tier (planned).** The same engine, optionally with a larger model through a local companion service, shipped as a hosted app (accounts, billing, licensing) and as a local install. Processing stays on the user's machine. A firm that wants it can get a single tenant container in its own cloud. Client text is never processed on Controlwright servers.
 
 ## Detection layers
@@ -117,7 +117,7 @@ Node tier only. The page has a Content Security Policy of `default-src 'none'` w
 
 ## Chrome extension (`src/extension/`)
 
-Manifest V3, built by `scripts/build-extension.ts` (esbuild, one bundle per entry point; the engine, the name model file and the licenses are copied in; the build zips the folder). The engine is the same `Session`, `Roster` and `NameModel` code as the page, with the heavy file formats stubbed out so the bundle stays small (about 1.9 MB unpacked, mostly the name model).
+Manifest V3 with a pinned public key (`key` in `src/extension/manifest.json`), so the ID is `nemcpibioikcnoboigaaeaiohodlafac` in every folder and storage stays with the extension across updates. The private half was discarded, because loading unpacked needs only the public key; a Chrome Web Store release gets its own ID from the store and the key must then be reviewed. A unit test checks that the key still gives that ID. Built by `scripts/build-extension.ts` (esbuild, one bundle per entry point; the engine, the name model file and the licenses are copied in; the build zips the folder). The engine is the same `Session`, `Roster` and `NameModel` code as the page, with the heavy file formats stubbed out so the bundle stays small (about 1.9 MB unpacked, mostly the name model).
 
 Where each part runs, and why:
 

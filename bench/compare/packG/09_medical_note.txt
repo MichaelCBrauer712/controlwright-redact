@@ -1,0 +1,9 @@
+Care summary for the long term care quote
+
+Patient: [[Winifred Aldous|NAME]], DOB [[02/19/1944|DATE]]
+Medicare MBI [[1EG4-TE5-MK73|ID]]
+MRN [[00482915|ID]]
+NHS number (UK, from her previous residence): [[943 476 5919|ID]]
+Cardiologist: Dr. [[Priyanka Natarajan|NAME]] at {{Naples Community Hospital}}
+Pharmacy: {{CVS}} store {{04417}}, phone [[239-555-0138|CONTACT]]
+Conditions noted: atrial fibrillation, on {{apixaban}}; needs help with {{two}} activities of daily living.

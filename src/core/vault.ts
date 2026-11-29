@@ -17,6 +17,10 @@ export interface VaultJson {
 
 const SUFFIX: Record<string, string> = { first: '_FIRST', last: '_LAST' };
 
+/** Matches a token as written: [NAME_3], [NAME_3_FIRST], [NAME_3_FIRST_V2]. */
+export const TOKEN_PATTERN = String.raw`\[[A-Z]+_\d+(?:_[A-Z]+)?(?:_V\d+)?\]`;
+const MAX_VARIANTS = 9;
+
 function esc(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -64,7 +68,17 @@ export class Vault {
       this.entityNumbers.set(ek, n);
     }
     const suffix = span.type === 'NAME' && span.form ? (SUFFIX[span.form] ?? '') : '';
-    const token = `[${span.type}_${n}${suffix}]`;
+    const base = `[${span.type}_${n}${suffix}]`;
+    // The same person written two ways ("Bea" and "Beatriz", "janet moreau" and "Janet Moreau") keeps one number but
+    // gets a second token, so that Restore gives back each one exactly as it was written.
+    let token = base;
+    if (span.type === 'NAME') {
+      for (let v = 1; v <= MAX_VARIANTS; v++) {
+        token = v === 1 ? base : `${base.slice(0, -1)}_V${v}]`;
+        const e = this.entries.get(token);
+        if (!e || e.original === original) break;
+      }
+    }
     if (!this.entries.has(token)) this.entries.set(token, { token, type: span.type, original, key });
     return token;
   }
@@ -73,7 +87,7 @@ export class Vault {
   restore(text: string): { text: string; replaced: number; unknown: string[] } {
     if (this.entries.size === 0) {
       const none = new Set<string>();
-      for (const m of text.matchAll(/\[[A-Z]+_\d+(?:_[A-Z]+)?\]/g)) none.add(m[0]);
+      for (const m of text.matchAll(new RegExp(TOKEN_PATTERN, 'g'))) none.add(m[0]);
       return { text, replaced: 0, unknown: [...none] };
     }
     const names = [...this.entries.keys()].map((t) => t.slice(1, -1)).sort((a, b) => b.length - a.length);
@@ -87,7 +101,7 @@ export class Vault {
       return e.original;
     });
     const unknown = new Set<string>();
-    for (const m of out.matchAll(/\[[A-Z]+_\d+(?:_[A-Z]+)?\]/g)) unknown.add(m[0]);
+    for (const m of out.matchAll(new RegExp(TOKEN_PATTERN, 'g'))) unknown.add(m[0]);
     return { text: out, replaced, unknown: [...unknown] };
   }
 

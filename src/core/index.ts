@@ -1,7 +1,7 @@
 export * from './types.js';
 export { Session, type SessionSettings } from './session.js';
 export { Roster, formatRosterWarnings, type RosterWarning } from './roster.js';
-export { Vault } from './vault.js';
+export { Vault, TOKEN_PATTERN } from './vault.js';
 export { detect, resolveOverlaps } from './detect.js';
 export { maskText, applySpans, type Overrides } from './mask.js';
 export { residualCheck, type Leftover } from './residual.js';

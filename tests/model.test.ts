@@ -127,7 +127,7 @@ describe('name model with the rule layers', () => {
     s.detectors = [model];
     s.setRoster('Robert J. Smith\nMary Smith');
     const out = await s.scrubText('Robert J. Smith called. Later robert j. smith emailed, and then Dana Whitfield joined.');
-    const tokens = [...out.text.matchAll(/\[NAME_(\d+)\]/g)].map((m) => m[1]);
+    const tokens = [...out.text.matchAll(/\[NAME_(\d+)(?:_V\d+)?\]/g)].map((m) => m[1]);
     expect(tokens[0]).toBe(tokens[1]);
     expect(out.text).not.toMatch(/Whitfield/);
   }, 60000);

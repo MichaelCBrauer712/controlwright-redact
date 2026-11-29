@@ -290,6 +290,20 @@ export class Roster {
       this.addOrg(l);
       return;
     }
+    // "Whitcomb, Marcus and Dana" and "Ostrander, Gerald F. (Jerry) and Lynn": one surname first, then two given names.
+    const rev = /^([^,()]+),\s*(.+?)\s+(?:and|&)\s+([^,]+)$/i.exec(l);
+    if (rev) {
+      const family = rev[1].trim();
+      const famFold = fold(family);
+      const given2 = rev[3].trim().replace(new RegExp(`\\s+${family.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'), '');
+      const left = parsePersonName(`${rev[2].trim()} ${family}`);
+      const right = parsePersonName(`${given2} ${family}`);
+      if (left && right && left.given.length > 0 && right.given.length > 0 && famFold && !looksLikeOrg(family)) {
+        this.addPerson(`${rev[2].trim()} ${family}`, aliases);
+        this.addPerson(`${given2} ${family}`);
+        return;
+      }
+    }
     const couple = /^(.+?)\s+(?:and|&)\s+(.+)$/i.exec(l);
     if (couple && !couple[1].includes(',')) {
       const right = parsePersonName(couple[2]);

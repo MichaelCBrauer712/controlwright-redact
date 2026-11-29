@@ -1,5 +1,5 @@
 import { classifyHeader, maskNameCell, normalizeKey, type ColumnRule, type EntityType, type Session } from '../core/index.js';
-import type { Vault } from '../core/index.js';
+import { TOKEN_PATTERN, type Vault } from '../core/index.js';
 import type { FieldMode, FieldRule, OperationConfig, SystemConfig } from './config.js';
 
 /**
@@ -319,7 +319,7 @@ export function makeFieldMasker(session: Session, system: SystemConfig, learned:
             // Full detection first, so a registration line such as "Margaret A. Whitfield Roth IRA" keeps its account type and shares tokens with the notes.
             // If nothing was recognised, the whole cell is treated as a name.
             const full = await session.scrubText(raw);
-            if (full.text !== raw && /\[[A-Z]+_\d+(?:_FIRST|_LAST)?\]/.test(full.text)) {
+            if (full.text !== raw && new RegExp(TOKEN_PATTERN).test(full.text)) {
               token = full.text;
               for (const [t, n] of Object.entries(full.counts)) bump(t as EntityType, n as number);
             } else {

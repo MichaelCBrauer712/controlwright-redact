@@ -1,0 +1,14 @@
+From: Hollis Vandenberg <[[hvandenberg@fernhillmail.example|CONTACT]]>
+To: Support <support@advisorfirm.example>
+Subject: locked out of the portal again
+
+Hi,
+
+It's [[Hollis Vandenberg|NAME]] again, I am the account holder on the joint account with my wife [[Marguerite|NAME]]. The portal keeps rejecting me. My username is [[hvandenberg61|ID]] and I changed the password last week to [[Blue-Heron-47!|SECRET]] but it won't take it. When it asks the security question (first car) the answer I gave was [[Studebaker|SECRET]].
+
+Can you verify me by phone? Call me at [[(941) 555 0188|CONTACT]], not the old landline [[941-555-0102|CONTACT]]. I was born [[March 3rd, 1961|DATE]]. Last four of my social is [[8204|ID]] if that helps.
+
+Our mailing address changed to [[Unit 4B, 1180 Gulf Shore Blvd N|ADDR]], Naples, FL [[34102|ADDR]]. The house is a {{2,400 sq ft}} condo and we closed on {{June 12}}.
+
+Thanks,
+[[Hollis|NAME]]

@@ -30,9 +30,10 @@ describe('profile catalogue', () => {
     expect(a.patterns.length).toBe(PROFILES.legal.patterns.length);
   });
   it('adds nothing when no profile is on', async () => {
-    const r = await mask([], 'Policy number: HO3-4481920-01 and claim # CL-2024-889123.');
-    expect(r.text).toContain('HO3-4481920-01');
-    expect(r.text).toContain('CL-2024-889123');
+    // Policy and claim numbers after their label are masked by the general rules; a driver's license number needs the insurance or advisor profile.
+    const r = await mask([], "Driver's license: D400-123-45-678-9 and plate 7ABC123.");
+    expect(r.text).toContain('D400-123-45-678-9');
+    expect(r.text).toContain('7ABC123');
   });
 });
 

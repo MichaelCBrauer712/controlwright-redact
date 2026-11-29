@@ -1,0 +1,11 @@
+Weekly market note, Nov 20
+
+The {{S&P 500}} closed at {{6,012.45}}, the {{Dow}} at {{36,215.22}} and the {{10-year}} yield at {{4.31%}}. The Fed funds target stays at {{3.75% to 4.00%}}.
+
+Filings: {{Form 8-K}}, accession {{0001193125-26-412907}}. {{Apple}} {{CUSIP 037833100}}, ISIN {{US0378331005}}.
+
+Funds mentioned: {{Vanguard Wellington}}, {{T. Rowe Price}} Blue Chip Growth, {{Morgan Stanley}} Institutional, {{JPMorgan Chase}} bond desk, {{Goldman Sachs}} and {{Grant Thornton}} (audit).
+
+Helpful numbers: {{IRS 1-800-829-1040}}, {{SSA 800-772-1213}}, Fidelity {{800-343-3548}}. The {{401(k)}} deferral limit is {{$24,500}} and the {{W-2}} is due {{Jan 31}}.
+
+Software: dashboard release {{v2.14.0.3}}, Python {{3.12.1}}, reference {{2026-11-0042}}, order {{#48213}}, pages {{12-14}}. Rallied on {{Wall Street}} after the {{Fed}} minutes.

@@ -1,0 +1,12 @@
+call notes 11/14, spoke w/ [[Kyle Brandt|NAME]] at {{Schwab}} service desk (he said to call him direct, [[239-555-0188|CONTACT]])
+
+- [[Beatriz Almeida|NAME]] IRA is [[8841 2203|ACCT]] not the one on the old statement. old one ended [[5509|ACCT]] and is closed
+- her husband's roth, acct no. [[77103928|ACCT]], is held at {{Vanguard}} not here
+- [[Bea|NAME]] wants the RMD sent to checking ending in [[3317|ACCT]]
+- need to confirm her ssn, she gave it as [[5 3 1 - 4 4 - 8 1 9 2|SPACED]] on the phone, i typed [[531448192|ID]] in the box so double check the form
+- mailing address changed: [[88 Pelican Bay Drive|ADDR]] apt 4B, Marco Island FL [[34145|ADDR]]
+- her DOB, per the intake, [[2/17/1953|DATE]]; she turns 73 next year so RMD age matters
+
+[[Kyle|NAME]] also said the {{TD Ameritrade}} legacy accounts moved over and some still show old numbers like [[TDA-5521904|ACCT]]. cusip lookups: {{78462F103}} is SPY, {{922908363}} is VOO.
+
+todo: send [[Beatriz|NAME]] the {{Form W-9}} and the {{Form 5498}} copy. her cell is [[(239) 555 0176|CONTACT]] and email is [[bea.almeida53@gmail.com|CONTACT]]

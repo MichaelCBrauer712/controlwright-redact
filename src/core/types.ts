@@ -24,11 +24,14 @@ export type EntityType =
   | 'PIN'
   | 'IP'
   | 'URL'
+  | 'SECRET'
+  | 'CRYPTO'
+  | 'NATIONALID'
   | 'CUSTOM';
 
 export const ENTITY_TYPES: EntityType[] = [
   'NAME', 'TRUST', 'SSN', 'EIN', 'ACCOUNT', 'ROUTING', 'CARD', 'EMAIL', 'PHONE', 'DOB', 'DATE', 'ADDRESS',
-  'POLICY', 'CLAIM', 'CASE', 'MRN', 'MEMBER', 'LICENSE', 'PASSPORT', 'VIN', 'CLIENTID', 'PIN', 'IP', 'URL', 'CUSTOM',
+  'POLICY', 'CLAIM', 'CASE', 'MRN', 'MEMBER', 'LICENSE', 'PASSPORT', 'VIN', 'CLIENTID', 'PIN', 'IP', 'URL', 'SECRET', 'CRYPTO', 'NATIONALID', 'CUSTOM',
 ];
 
 /** How each type is described to a person, singular then plural. Shared by the page, the extension and the reports. */
@@ -57,6 +60,9 @@ export const TYPE_WORDS: Record<EntityType, [string, string]> = {
   PIN: ['PIN', 'PINs'],
   IP: ['IP address', 'IP addresses'],
   URL: ['web address', 'web addresses'],
+  SECRET: ['password or key', 'passwords and keys'],
+  CRYPTO: ['crypto wallet address', 'crypto wallet addresses'],
+  NATIONALID: ['national ID number', 'national ID numbers'],
   CUSTOM: ['other item', 'other items'],
 };
 

@@ -1,0 +1,11 @@
+Teams export, #platform-ops, Nov 17
+
+[10:02] Raj: ok so the prod reports db is at [[10.20.30.40|NET]] and the connection string is in the .env
+[10:03] Raj: DATABASE_URL=postgresql://svc_reports:[[Zk93!xqLmn|SECRET]]@[[10.20.30.40|NET]]:5432/reports
+[10:05] Dee: and the aws creds for the backup bucket? i have [[AKIAJ3XQ7PLM2WTR5NBA|SECRET]] and the secret is [[wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY|SECRET]]
+[10:07] Raj: don't paste keys in chat lol. the openai key is in vault but for the demo i used [[sk-proj-8fK2mQ9xLp4RzT7wN3vB6yH1cJ5dG0aS|SECRET]]
+[10:09] Dee: webhook for #alerts is [[https://hooks.slack.com/services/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|NET]]
+[10:12] Raj: the file server is {{fileserver01}} on {{VLAN 120}}, mgmt ip [[172.16.8.5|NET]]. we are on Postgres {{14.9}} and Python {{3.11.4}}, agent build {{2.14.0.3}}
+[10:14] Dee: runbook is {{https://docs.python.org/3/library/re.html}} for the regex part. last deploy was commit {{a3f9c1d}} on port {{8443}}
+[10:15] Raj: ticket is {{INC-0020431}}, assigned to me
+[10:18] Dee: vpn login for the contractor is [[mkowal.contractor|ID|mkowal]] password [[Tr1cky!Pass2026|SECRET]], rotate it friday

@@ -1,5 +1,6 @@
 import { COMMON_WORDS, DEFAULT_ALLOWLIST, FIRST_NAMES } from './lexicon.js';
 import { fold, tokenize } from './normalize.js';
+import { TOKEN_PATTERN } from './vault.js';
 
 export interface Leftover {
   start: number;
@@ -9,7 +10,7 @@ export interface Leftover {
   severity: 'high' | 'low';
 }
 
-const TOKEN_RE = /\[[A-Z]+_\d+(?:_[A-Z]+)?\]/g;
+const TOKEN_RE = new RegExp(TOKEN_PATTERN, 'g');
 
 /**
  * A second look at the scrubbed text for things the detectors may have missed.

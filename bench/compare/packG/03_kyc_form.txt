@@ -1,0 +1,15 @@
+NEW ACCOUNT FORM, NON-US PERSON
+
+Legal name: [[Anneliese Brandstätter-Moreau|NAME]]
+Date of birth: [[14.07.1972|DATE]]
+Place of birth: Graz, Austria
+Tax residence: Germany
+German tax ID (Steuerliche Identifikationsnummer): [[65 929 970 489|ID]]
+Passport no. [[C01X00T47|ID]] issued by Austria, expires {{2031-02-18}}
+Residential address: [[Hohenzollernstraße 27|ADDR]], [[80801 München|ADDR]]
+Phone: [[+49 89 3829 1177|CONTACT]]
+IBAN (EUR): [[NL91ABNA0417164300|ACCT]]
+Indian PAN for the Mumbai property: [[ABCDE1234F|ID]]
+Aadhaar [[2345 6789 0123|ID]]
+Spouse: [[Étienne Moreau|NAME]], Canadian SIN [[046 454 286|ID]]
+FATCA: not a US person. W-8BEN signed {{2025-09-03}}. Form {{W-8BEN}} is valid for {{three years}}.

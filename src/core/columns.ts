@@ -3,7 +3,7 @@ import { COMMON_WORDS, isOrgWord } from './lexicon.js';
 import { maskText } from './mask.js';
 import { digitsOnly, fold, tokenize } from './normalize.js';
 import type { ColumnRule, DetectOptions, EntityType, Span } from './types.js';
-import type { Vault } from './vault.js';
+import { TOKEN_PATTERN, type Vault } from './vault.js';
 
 export type ColumnAction = 'mask' | 'keep' | 'scan';
 
@@ -167,7 +167,7 @@ export async function maskNameCell(cell: string, vault: Vault, opts: DetectOptio
   const res = await maskText(cell, vault, { ...opts, guessNames: true, detectors: withoutNameGuessers(opts) });
   // Mask any remaining capitalised words: in a name column they are almost certainly part of a name.
   let text = res.text;
-  const placeholder = /\[[A-Z]+_\d+(?:_[A-Z]+)?\]/g;
+  const placeholder = new RegExp(TOKEN_PATTERN, 'g');
   const blank = text.replace(placeholder, (m) => '\u0000'.repeat(m.length));
   const toks = tokenize(blank).filter((t) => !NAME_FILLER.has(t.fold) && !COMMON_WORDS.has(t.fold) && !isOrgWord(t.fold));
   if (toks.length) {

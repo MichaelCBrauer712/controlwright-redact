@@ -1,0 +1,23 @@
+Ticket #48213 opened by [[Tamara Okonkwo|NAME]] (ops)
+Subject: client portal sync failing since Tuesday
+
+[[Tamara|NAME]] pasted the settings from the sync box into the ticket:
+
+  db_host=[[10.14.7.22|NET]]
+  db_user=svc_portal
+  db_password=[[Tr0ub4dor&3xyz|SECRET]]
+  stripe_key=[[sk_live_uTogd8L2PN2c6XiZnT31NruZ|SECRET]]
+  aws_access_key_id=[[AKIAAWY5URWJXZXLXG4E|SECRET]]
+  aws_secret_access_key=[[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|SECRET]]
+  github_token=[[ghp_B0JSNk3CZTZZjXJgzV30yiVX4S5P3fwJBqsI|SECRET]]
+
+Admin login for the portal: user [[admin@firmportal.example|CONTACT]], password "[[Summer2026!|SECRET]]". [[Tamara|NAME]] says she changed it Monday but the sync job still has the old one.
+
+The job runs on [[10.14.7.22|NET]] and talks to the backup host at [[192.168.40.15|NET]]. Health page is [[https://portal.firmportal.example/admin?session=7f3a9c21d4e8b650|NET]] but only works on the VPN.
+
+Slack bot token somebody left in the channel: [[xoxb-112833500394-728367405090-bqHZp9AChbf4AatiE3UwhyIf|SECRET]]
+
+JWT from the failing request, in case it helps:
+[[eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMDQ4MjEzIiwibmFtZSI6InN2Yy1wb3J0YWwiLCJpYXQiOjE3NjQyMDE2MDB9.-CGVLoWjmiw-Z6u_6-oPJA6Cf4G3n23OQMY7YipDGqM|SECRET]]
+
+Possibly related: the {{Orion}} nightly export also failed Tuesday. Version of the sync tool is {{2.14.1}} and the database is {{PostgreSQL 15}}. Escalate to [[Raymond Eastlake|NAME]] at the {{Walker Group}} if it is not fixed by 4 pm.

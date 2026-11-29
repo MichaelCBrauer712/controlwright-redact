@@ -1,5 +1,6 @@
 import { digitsOnly, isWordChar } from './normalize.js';
-import { US_STATES } from './lexicon.js';
+import { COMMON_WORDS, US_STATES } from './lexicon.js';
+import { detectExtra } from './secrets.js';
 import type { CustomPattern, EntityType, Span } from './types.js';
 
 function before(text: string, idx: number, n = 45): string {
@@ -9,6 +10,8 @@ function before(text: string, idx: number, n = 45): string {
 const SSN_CTX = /(?:ssn|social\s*security|social\s*sec|ss\s*#|ss\s*no|tax\s*id|tin|taxpayer)[^\n\d]{0,20}$/i;
 const EIN_CTX = /(?:ein|fein|employer\s*id|tax\s*id|federal\s*id)[^\n\d]{0,20}$/i;
 const ROUTING_CTX = /(?:routing|aba|rtn|transit)[^\n\d]{0,20}$/i;
+const TOLL_FREE = new Set(['800', '833', '844', '855', '866', '877', '888']);
+const SECURITY_ID_CTX = /\b(?:cusips?|isin|sedol|tickers?|symbols?)\b/i;
 const PHONE_CTX = /(?:phone|cell|mobile|tel|telephone|fax|call|text|ph)[^\n\d]{0,15}$/i;
 const ACCT_CTX = /(?:acct|account|a\/c|acc|ira|roth|brokerage|portfolio|custodian)\b[^\n\d]{0,25}$/i;
 const BIRTH_WORD = /(?:\bdob\b|d\.o\.b|date\s+of\s+birth|birth\s*date|birthday|\bborn\b|b-day)/i;
@@ -66,7 +69,22 @@ const MONTHS =
   '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
 const STREET_SUFFIX =
-  '(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike)';
+  '(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise)';
+
+const VIN_MAP: Record<string, number> = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8, J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9, S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9 };
+const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+/** The North American check digit in position nine. */
+export function vinOk(v: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < 17; i++) {
+    const c = v[i];
+    const val = c >= '0' && c <= '9' ? c.charCodeAt(0) - 48 : VIN_MAP[c];
+    if (val === undefined) return false;
+    sum += val * VIN_WEIGHTS[i];
+  }
+  const r = sum % 11;
+  return v[8] === (r === 10 ? 'X' : String(r));
+}
 
 function wordOk(w: string): boolean {
   return /^[\p{Lu}\d]/u.test(w) || /^(?:of|the|and|de|la|del)$/i.test(w);
@@ -133,10 +151,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   }
 
   // Phones
-  for (const m of text.matchAll(/(?<![\d-])(?:\+?1[\s.-]?)?(?:\((\d{3})\)\s?|(\d{3})[\s.-])(\d{3})[\s.-](\d{4})(?!\d)/g)) {
+  for (const m of text.matchAll(/(?<![\d-])(?:\+?1[\s.-]?)?(?:\((\d{3})\)\s?|(\d{3})[\s.-])(\d{3})[\s.-](\d{4})(?:[ \t]*(?:x|ext\.?|extension)[ \t]*\d{1,5})?(?!\d)/gi)) {
     const area = m[1] ?? m[2];
     const ex = m[3];
     if (!/^[2-9]/.test(area) || !/^[2-9]/.test(ex)) continue;
+    // 800 style numbers belong to businesses and agencies, so they stay unless a label says the number is a person's.
+    if (TOLL_FREE.has(area) && !/(?:cell|mobile|home|direct|personal|his|her|my)[^\n\d]{0,15}$/i.test(before(text, m.index!, 25))) continue;
     push(m.index!, m.index! + m[0].length, 'PHONE', 0.9, 'US phone number', 'PHONE:' + area + ex + m[4]);
   }
   for (const m of text.matchAll(/(?<![\d-])(\d{10})(?![\d-])/g)) {
@@ -147,6 +167,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   const dateRes: RegExp[] = [
     /(?<![\d/])(?:0?[1-9]|1[0-2])[/-](?:0?[1-9]|[12]\d|3[01])[/-](?:19|20)?\d{2}(?![\d/])/g,
     /(?<![\d-])(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\d-])/g,
+    /(?<![\d.])(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2}(?![\d.])/g,
     new RegExp(`\\b${MONTHS}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2}\\b`, 'g'),
     new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTHS}\\.?,?\\s+(?:19|20)\\d{2}\\b`, 'g'),
   ];
@@ -181,11 +202,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   }
   for (const m of text.matchAll(/(?<![\w$.,-])\d{8,12}(?![\w.,-]|\.\d)/g)) {
     const ctx = before(text, m.index!, 25);
-    const conf = ACCT_CTX.test(ctx) ? 0.85 : 0.55;
-    push(m.index!, m.index! + m[0].length, 'ACCOUNT', conf, 'Long digit run that looks like an account number', 'ACCOUNT:' + m[0]);
+    const labeledAcct = ACCT_CTX.test(ctx);
+    if (!labeledAcct && SECURITY_ID_CTX.test(before(text, m.index!, 90))) continue;
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', labeledAcct ? 0.85 : 0.55, 'Long digit run that looks like an account number', 'ACCOUNT:' + m[0]);
   }
   // "SSN verified on the W-9, ends 6612": last four digits after an SSN or account label are personal data in any mode.
-  for (const m of text.matchAll(/\b(ssn|social(?:\s+security)?|tax\s*id|tin|acct|account)\b[^\n.]{0,40}?\b(?:ending|ends|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
+  for (const m of text.matchAll(/\b(ssn|social(?:\s+security)?|tax\s*id|tin|acct|account|checking|savings|ira|roth|brokerage|debit|credit\s+card|card|visa|mastercard|amex|loan|mortgage|bank)\b[^\n.]{0,40}?\b(?:ending|ends|ended|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
     const d = m[2];
     const start = m.index! + m[0].length - 4;
     const isSsn = /^(?:ssn|social|tax|tin)/i.test(m[1]);
@@ -232,6 +254,120 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     // Skip a city that starts mid word, and avoid swallowing a street already caught.
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.8, 'City, state and ZIP', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
   }
+
+  // "old one ended 5509", "the card ending 4417": the last four digits of an account when the sentence says so.
+  for (const m of text.matchAll(/\b(?:one|account|acct|card|ira|roth|it)\s+(?:ended|ending|ends)\s+(?:in\s+)?(\d{4})\b/gi)) {
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, 'ACCOUNT', 0.7, 'Last four digits of an account', 'ACCOUNT4:' + m[1]);
+  }
+  // Card security code: "cvv 417".
+  for (const m of text.matchAll(/\b(?:cvv2?|cvc2?|cid|security\s+code|card\s+code)\b[^\n\d]{0,12}(\d{3,4})(?!\d)/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'PIN', 0.9, 'Card security code', 'PIN:' + m[1]);
+  }
+  // A Social Security number read out digit by digit: "5 3 1 - 4 4 - 8 1 9 2".
+  for (const m of text.matchAll(/(?<![\d])(\d)[ ](\d)[ ](\d)[ ]?[-–][ ]?(\d)[ ](\d)[ ]?[-–][ ]?(\d)[ ](\d)[ ](\d)[ ](\d)(?!\d)/g)) {
+    const d = m.slice(1).join('');
+    if (validSsn(d.slice(0, 3), d.slice(3, 5), d.slice(5))) push(m.index!, m.index! + m[0].length, 'SSN', 0.88, 'Social Security number with spaces between the digits', 'SSN:' + d);
+  }
+  // "IRA is 8841 2203": eight digits in two groups after an account word.
+  for (const m of text.matchAll(/(?<![\w$.,-])(\d{4})[ ](\d{4})(?![\w.,-])/g)) {
+    if (/^(?:19|20)\d{2}$/.test(m[1]) && /^(?:19|20)\d{2}$/.test(m[2])) continue;
+    if (!ACCT_CTX.test(before(text, m.index!, 30))) continue;
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.8, 'Account number in two groups of four digits', 'ACCOUNT:' + m[1] + m[2]);
+  }
+  // Letters, a hyphen and a long number: "TDA-5521904", "LTC-2290471-B".
+  for (const m of text.matchAll(/(?<![\w-])(?!(?:INC|CHG|REQ|RITM|TASK|PRB|TKT|SR|CVE|CWE|RFC|ISO|IEEE|NIST)-)[A-Z]{2,5}-(?:\d{6,12}(?:-[A-Z0-9]{1,3})?|\d{4}-\d{5,10})(?![\w-])/g)) {
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.7, 'Account or policy number format (letters, hyphen, long number)', 'ACCOUNT:' + m[0].toLowerCase());
+  }
+  // Statements show a masked number with the last four digits left: "***-**-5817", "xxx-xx-5817", "****1234", "x1234".
+  for (const m of text.matchAll(/(?<![\w*])(?:\*{3}|[xX]{3})[- ]?(?:\*{2}|[xX]{2})[- ]?(\d{4})(?!\d)/g)) {
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, 'SSN', 0.8, 'Last four digits of a masked Social Security number', 'SSN4:' + m[1]);
+  }
+  for (const m of text.matchAll(/(?<![\w*])(?:\*{2,}|[xX]{2,}|[xX•]{1,}[ ]?)[ -]?(\d{4})(?!\d)/g)) {
+    if (out.some((x) => x.start < m.index! + m[0].length && m.index! < x.end)) continue;
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, 'ACCOUNT', 0.7, 'Last four digits of a masked account number', 'ACCOUNT4:' + m[1]);
+  }
+  // Short group, hyphen, longer group: "7742-190335".
+  for (const m of text.matchAll(/(?<![\w-])\d{3,5}-\d{5,8}(?![\w-])/g)) {
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.7, 'Account number format (digits, hyphen, longer digits)', 'ACCOUNT:' + digitsOnly(m[0]));
+  }
+  // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
+  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity)(?:[ \t]+(?:no\.?|number|num\.?|id))?[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
+  for (const m of text.matchAll(LABELED_ID)) {
+    const v = m[2];
+    if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
+    const kind = m[1].toLowerCase();
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : 'ACCOUNT';
+    const start = m.index! + m[0].length - v.length;
+    push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
+  }
+  // Preparer tax ID and parcel numbers after their labels.
+  for (const m of text.matchAll(/\bptin\b[^\n\d]{0,10}(P\d{8})(?!\d)/gi)) {
+    const start = m.index! + m[0].length - 9;
+    push(start, start + 9, 'LICENSE', 0.85, 'Preparer tax ID after the word PTIN', 'LICENSE:' + m[1].toUpperCase());
+  }
+  for (const m of text.matchAll(/\bparcel(?:[ \t]+(?:id|no\.?|number|#))?[ \t]*[:#]?[ \t]*((?=[0-9A-Z-]*\d)[0-9A-Z][0-9A-Z-]{5,22})(?![0-9A-Za-z-])/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'ADDRESS', 0.78, 'Parcel number after its label', 'ADDRESS:parcel:' + m[1].toLowerCase());
+  }
+  // MRN and medical record numbers.
+  for (const m of text.matchAll(/\b(?:mrn|medical[ \t]+record(?:[ \t]+(?:no\.?|number))?)[ \t]*[:#]?[ \t]*(\d{5,12})(?!\d)/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'MRN', 0.85, 'Number after a medical record label', 'MRN:' + m[1]);
+  }
+  // Usernames after their label.
+  for (const m of text.matchAll(/\b(?:user[ _-]?name|user[ _-]?id|userid|login[ _-]?(?:id|name)|screen[ _-]?name|login[ \t]+for[ \t]+[^\n:]{0,40}?[ \t]+is)[ \t]*(?:is|was|=|:)?[ \t]*([A-Za-z0-9][A-Za-z0-9._-]{4,40})(?![A-Za-z0-9._@-])/gi)) {
+    const v = m[1];
+    if (!/[\d._-]/.test(v) && (v.length < 6 || COMMON_WORDS.has(v.toLowerCase()))) continue;
+    if (/^(?:is|was|required|optional|none|null|blank|empty|unknown)$/i.test(v)) continue;
+    const start = m.index! + m[0].length - v.length;
+    push(start, start + v.length, 'ACCOUNT', 0.78, 'Username after its label', 'ACCOUNT:user:' + v.toLowerCase());
+  }
+  // "Last four of my social is 8204".
+  for (const m of text.matchAll(/\b(?:last|final)[ \t]+(?:4|four)(?:[ \t]+digits)?[ \t]+of[ \t]+(?:my|his|her|their|the|our)?[ \t]*(ssn|social(?:[ \t]+security)?|tax[ \t]*id|account|acct|card|number)\b[^\n\d]{0,12}(\d{4})(?!\d)/gi)) {
+    const social = /^(?:ssn|social|tax)/i.test(m[1]);
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, social ? 'SSN' : 'ACCOUNT', 0.85, 'Last four digits after a label', (social ? 'SSN4:' : 'ACCOUNT4:') + m[2]);
+  }
+  // A PIN written out: "PIN is 7731".
+  for (const m of text.matchAll(/\b(?:pin|passcode)(?:[ \t]+code)?[ \t]*(?:is|was|=|:|#)[ \t]*(\d{4,8})(?!\d)/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'PIN', 0.85, 'Digits after the word PIN', 'PIN:' + m[1]);
+  }
+  // Vehicle identification numbers: seventeen characters with a passing check digit.
+  for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Za-z0-9])/g)) {
+    if (/\d/.test(m[0]) && /[A-Z]/.test(m[0]) && vinOk(m[0])) push(m.index!, m.index! + 17, 'VIN', 0.9, 'Vehicle identification number with a valid check digit', 'VIN:' + m[0]);
+  }
+
+  // Passport numbers need the word "passport" beside them, so they are found with no industry profile switched on.
+  for (const m of text.matchAll(/\bpassport(?:[ \t]+(?:no\.?|number|num\.?|#|id))?(?:[ \t]*\([^)\n]{1,15}\))?[ \t]*[:#=]?[ \t]*(?:no\.?|number|num\.?|#)?[ \t]*[:#=]?[ \t]*((?=[A-Z0-9]*\d)[A-Z0-9]{6,10})(?![A-Za-z0-9])/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'PASSPORT', 0.88, 'Number after the word passport', 'PASSPORT:' + m[1].toLowerCase());
+  }
+  // "1750 Pine Ridge Road #212, Naples 34109": a ZIP after a city with no state, on a line that already has a street.
+  for (const m of text.matchAll(new RegExp(`\\b${STREET_SUFFIX}\\b[^\\n]{0,40}?(?:,[ \\t]*(?:\\p{Lu}[\\p{L}.'-]+[ \\t]+){1,3}|[ \\t]+(?:in|at|near)[ \\t]+(?:\\p{Lu}[\\p{L}.'-]+[ \\t]+){0,2}\\p{Lu}[\\p{L}.'-]+,[ \\t]*)(\\d{5})(?![\\d-])`, 'gu'))) {
+    const start = m.index! + m[0].length - 5;
+    if (/(?:^|[ \t])[A-Z]{2}[ \t]+$/.test(text.slice(Math.max(0, start - 6), start))) continue; // a state sits there, the full address rule has it
+    push(start, start + 5, 'ADDRESS', 0.75, 'ZIP code after a city and a street address', 'ADDRESS:zip:' + m[1]);
+  }
+  // Spoken ZIP code, street address and email, as a transcript writes them.
+  for (const m of text.matchAll(new RegExp(`\\bzip(?:\\s*code)?[\\s:,]+((?:(?:${NUMBER_WORDS})\\s+){4}(?:${NUMBER_WORDS}))(?![\\p{L}])`, 'giu'))) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'ADDRESS', 0.8, 'ZIP code spoken as words', 'ADDRESS:zip:' + m[1].toLowerCase());
+  }
+  const SAY_NUM = `${NUMBER_WORDS}|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred`;
+  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])((?:(?:${SAY_NUM})\\s+){1,5})((?:\\p{Lu}[\\p{L}'\\u2019-]+\\s+){1,3})${STREET_SUFFIX}\\b`, 'gu'))) {
+    push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.82, 'Street address with the number spoken as words', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
+  }
+  for (const m of text.matchAll(/(?<![\p{L}\d])(?:(?:[a-z0-9]|dot|underscore|dash)[ \t]+){3,40}at[ \t]+[a-z][a-z0-9 \t]{2,40}?[ \t]+dot[ \t]+(?:com|net|org|edu|gov|io|us|co|example)(?![\p{L}])/giu)) {
+    push(m.index!, m.index! + m[0].length, 'EMAIL', 0.8, 'Email address spelled out', 'EMAIL:spoken:' + m[0].toLowerCase().replace(/\s+/g, ' '));
+  }
+
+  // Passwords and keys, wallets, other countries' numbers, IP addresses and links with secrets.
+  out.push(...detectExtra(text));
 
   // One address, not three: "2815 Palm Ridge Blvd, Naples FL 34114" is a street, a city and a state with ZIP.
   const addr = out.filter((s) => s.type === 'ADDRESS').sort((a, b) => a.start - b.start);

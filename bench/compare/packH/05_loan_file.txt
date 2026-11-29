@@ -1,0 +1,9 @@
+LOAN FILE SUMMARY
+
+Borrowers: [[Beatrice Obuya|NAME]] and [[Terrence Obuya|NAME]]
+Loan # [[0049-3382-117|ID]], NMLS {{1204411}}
+Property: [[1901 Sandpiper Way|ADDR]] Unit 12, Marco Island, FL [[34145|ADDR]]. Parcel ID [[12-34-56-789|ID]].
+Employer verification: {{Naples Community Hospital}}, HR contact [[Lucinda Park|NAME]], phone [[239.555.0118|CONTACT]].
+Borrower email: [[b.obuya@marcomail.example|CONTACT]]; co-borrower dictated: [[t o b u y a at gmail dot com|SPOKEN]]
+Rate locked at {{6.375%}} for {{30 years}}, closing {{Dec 18}}. Credit pulled {{11/09}}, middle score {{742}}.
+Wire to title company: IBAN not needed, domestic account [[8830 1147 6652|ACCT]] at {{Regions}}.

@@ -1,0 +1,9 @@
+Re: Claim [[CLM-2026-0049318|ID]], policy [[HO3 7714 2290 05|ID]]
+
+Insured: [[Dorothea Quick|NAME]]
+Loss location: [[22 Cypress Hollow Lane|ADDR]], Bonita Springs FL [[34135-4412|ADDR]]
+Mail to: [[P.O. Box 1123|ADDR]], Naples, FL [[34106-1123|ADDR]]
+Vehicle on the policy: 2019 Subaru Outback, VIN [[1M8GDM9AXKP042788|ID]]
+Date of loss {{Oct 14}}, wind damage estimated at {{$18,450}}.
+
+Your adjuster [[Terrence Boyle|NAME]] can be reached at [[239-555-0166 x204|CONTACT]]. Please have Ms. [[Quick|NAME]] sign the proof of loss and send it to the address above. Our claims line is {{1-800-421-6070}}.

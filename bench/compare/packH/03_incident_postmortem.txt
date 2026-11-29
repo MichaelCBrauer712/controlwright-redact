@@ -1,0 +1,9 @@
+Postmortem: reporting API outage, Nov 12
+
+Timeline (UTC): at 02:14 the load balancer {{lb-prod-02}} started failing health checks. On-call ([[Anselm Greaves|NAME]], [[agreaves@platformco.example|CONTACT]]) found the app servers at [[10.8.32.17|NET]] and [[10.8.32.18|NET]] out of memory.
+
+Root cause: a service account token was committed to the repo, [[ghp_x7Kq92LmN4pRzT8wVb3YcD6fHj1sA5eGuQoI|SECRET]], and the scanner rotated it, breaking the job. Config now lives in the vault. The old DB login was reporting_ro / [[M1nt-Tea-88#|SECRET]] on [[db-reports.corp.platformco.example|NET]].
+
+Customer impact: {{412}} accounts saw stale data for {{47 minutes}}. Affected tenant contact: [[Thandiwe Mokoena|NAME]] at {{Rivergate Capital}}, [[+27 82 555 0114|CONTACT]].
+
+Follow-ups: pin {{terraform 1.6.2}}, upgrade to {{Node 20.11.1}}, review {{PagerDuty}} escalation.

@@ -66,7 +66,7 @@ describe('rules build and show', () => {
 
 describe('scrub with rules and profiles', () => {
   it('applies the team file, and --profile replaces its industries', async () => {
-    writeFileSync(f('note.txt'), 'Bob Hendricks, household HH-20871, policy number: HO3-4481920-01, opened 3/14/2024.');
+    writeFileSync(f('note.txt'), 'Bob Hendricks, household HH-20871, policy number: HO3-4481920-01, plate 7ABC123, opened 3/14/2024.');
     const a = await run(['scrub', f('note.txt'), '--no-model', '--rules', f('team.cwrules'), '--out', f('a.txt'), '--vault', f('a.cwvault')]);
     expect(a.code).toBe(0);
     const outA = readFileSync(f('a.txt'), 'utf8');
@@ -76,7 +76,7 @@ describe('scrub with rules and profiles', () => {
     expect(outA).toContain('[DATE_1]');
     const b = await run(['scrub', f('note.txt'), '--no-model', '--rules', f('team.cwrules'), '--profile', 'legal', '--out', f('b.txt'), '--vault', f('b.cwvault')]);
     expect(b.code).toBe(0);
-    expect(readFileSync(f('b.txt'), 'utf8')).toContain('HO3-4481920-01');
+    expect(readFileSync(f('b.txt'), 'utf8')).toContain('plate 7ABC123');
   });
   it('refuses a typo in --profile instead of silently masking less', async () => {
     await expect(run(['scrub', f('note.txt'), '--no-model', '--profile', 'helthcare'])).rejects.toThrow(/Unknown industry profile: helthcare/);
@@ -110,8 +110,8 @@ describe('server with rules', () => {
     expect(r.json.text).toBe('[NAME_1], household [CLIENTID_1], policy number: [POLICY_1].');
   });
   it('lets a request choose its own industries and rejects unknown ones with a 400', async () => {
-    const a = await call('/v1/scrub', { text: 'Policy number: HO3-4481920-01.', profiles: ['legal'] });
-    expect(a.json.text).toBe('Policy number: HO3-4481920-01.');
+    const a = await call('/v1/scrub', { text: 'Plate 7ABC123.', profiles: ['legal'] });
+    expect(a.json.text).toBe('Plate 7ABC123.');
     const b = await call('/v1/scrub', { text: 'x', profiles: ['mining'] });
     expect(b.status).toBe(400);
     expect(b.json.error).toMatch(/Unknown industry profile: mining/);

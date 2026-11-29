@@ -1,4 +1,4 @@
-import { COMMON_WORDS, DEFAULT_ALLOWLIST, isFirmWord, isOrgWord, isTitleWord } from './lexicon.js';
+import { COMMON_WORDS, DEFAULT_ALLOWLIST, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
 import { detectNames } from './names.js';
 import { fold } from './normalize.js';
 import { detectCustom, detectPatterns } from './patterns.js';
@@ -39,6 +39,8 @@ function applyAllowlist(text: string, spans: Span[], ctx: DetectContext, explici
         const whole = s.start === r.a && s.end === r.b;
         // A piece of a firm name, such as "James" in "Raymond James", is never a person.
         if (inside && (!whole || s.source !== 'roster')) return false;
+        // A guess that starts inside a firm name and runs past it ("Stanley Institutional" in "Morgan Stanley Institutional") is a firm too.
+        if (s.start > r.a && s.start < r.b && s.end > r.b && r.len >= 6 && s.source !== 'roster' && s.confidence < 0.8) return false;
         // A guess that swallowed a firm name, such as "Vanguard Total", is dropped too.
         if (!inside && s.start <= r.a && s.end >= r.b && r.len >= 6 && (s.source === 'gazetteer' || s.source === 'context') && s.confidence < 0.8) return false;
       }
@@ -92,6 +94,8 @@ function adoptRosterIdentity(text: string, spans: Span[], roster: Roster, firstN
  */
 function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
   type Seed = { key: string; form: 'first' | 'last' | 'full' } | null;
+  /** Surnames held by more than one person found (a family). The bare word is still a name, but it is not linked to any one of them. */
+  const sharedSurnames = new Set<string>();
   /** Words that name a person already found. `minConfidence` decides which found names count as the source. */
   const buildSeeds = (minConfidence: number): Map<string, Seed> => {
     const seeds = new Map<string, Seed>();
@@ -103,11 +107,14 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
         // "Mr. Hendricks" and "Robert Hendricks" are one person: the word keeps the longer name's identity.
         const a = prev.key.startsWith('text:') ? prev.key.slice(5) : null;
         const b = key.startsWith('text:') ? key.slice(5) : null;
-        if (a && b && (a.endsWith(' ' + b) || b.endsWith(' ' + a))) {
+        if (a && b && (a.endsWith(' ' + b) || b.endsWith(' ' + a) || a.startsWith(b + ' ') || b.startsWith(a + ' '))) {
           const longer = a.length >= b.length ? prev.key : key;
           const words = longer.slice(5).split(' ');
           seeds.set(f, { key: longer, form: fold(words[words.length - 1]) === f ? 'last' : fold(words[0]) === f ? 'first' : 'full' });
-        } else seeds.set(f, null); // two different people share the word
+        } else {
+          if (minConfidence > 0 && prev.form === 'last' && form === 'last') sharedSurnames.add(f);
+          seeds.set(f, null); // two different people share the word
+        }
       }
     };
     for (const s of spans) {
@@ -119,6 +126,8 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
         if (f1.length >= 3 && !COMMON_WORDS.has(f1) && !isOrgWord(f1) && !isFirmWord(f1)) add(words[0], s.entityKey, 'full');
         continue;
       }
+      // A suffix such as Jr or III is not the surname: "Gordon Fairweather Jr" is remembered as Gordon and Fairweather.
+      while (words.length > 2 && isSuffixWord(fold(words[words.length - 1]))) words.pop();
       const first = words[0];
       const last = words[words.length - 1];
       const ff = fold(first);
@@ -140,12 +149,13 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
     const f = fold(m[0]);
     const seed = seeds.get(f);
     const link = linkSeeds.get(f);
-    if (!seed && !link) continue;
+    if (!seed && !link && !sharedSurnames.has(f)) continue;
     const start = m.index!;
     const end = start + m[0].length;
     if (ranges.some((r) => start >= r.a && end <= r.b)) continue;
     const next = /^[ \t]+([\p{L}][\p{L}-]*)/u.exec(text.slice(end, end + 40));
-    if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1])))) continue;
+    // "Price Waterhouse" is a firm; "the Fairweather household" and "the Smith family" are people.
+    if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1]))) && !/^(?:household|households|family|families)$/.test(fold(next[1]))) continue;
     const clash = spans.find((s) => s.start < end && start < s.end);
     if (clash) {
       // The word already has its own span, such as "Mr. Hendricks" found by a title cue or the model. When that span is just this
@@ -157,7 +167,11 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
       }
       continue;
     }
-    if (!seed) continue;
+    if (!seed) {
+      // "Fairweather household" when Odalys, Calloway and Gordon Fairweather were all found: masked on its own, linked to no one.
+      if (sharedSurnames.has(f)) out.push({ start, end, type: 'NAME', source: 'context', confidence: 0.72, entityKey: 'text:' + f, form: 'full', reason: 'Surname shared by several people found earlier in this text' });
+      continue;
+    }
     // "janet" next to a found "moreau" is one name: join them so they share one token.
     const before = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.end <= start && /^[ \t]+$/.test(text.slice(s.end, start)));
     const after = spans.find((s) => s.type === 'NAME' && s.source !== 'roster' && s.start >= end && /^[ \t]+$/.test(text.slice(end, s.start)));

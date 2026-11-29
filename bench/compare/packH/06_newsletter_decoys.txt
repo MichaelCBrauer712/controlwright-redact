@@ -1,0 +1,7 @@
+Tech and markets digest
+
+{{Microsoft}} patched {{CVE-2026-21415}} on Patch Tuesday. {{Windows 11}} build {{26100.2314}} fixes it; Server {{2025}} is build {{26100.1742}}. Test with {{curl 8.4.0}} against {{https://learn.microsoft.com/security-updates}}. Default gateway examples use {{192.0.2.1}} (documentation range) and port {{3389}}.
+
+Markets: {{S&P 500}} {{+0.4%}}, {{Nasdaq}} {{-0.1%}}, gold at {{$2,641.30}}. {{BlackRock}} filed {{Form 13F}}. {{Charles Schwab}} support is {{1-800-435-4000}}. The {{FOMC}} meets {{Dec 9-10}}. Tickers: {{NVDA}}, {{MSFT}}, ISIN {{US5949181045}}, CUSIP {{594918104}}.
+
+Event: {{Black Hat}} {{Aug 1-6}} in {{Las Vegas}}; tickets {{$2,495}}. Order {{#77412}}, SKU {{AB-4411-X}}, tracking {{1Z999AA10123456784}}.

@@ -1,0 +1,11 @@
+Weekly market note, internal draft. Almost nothing here is personal.
+
+The {{S&P 500}} closed at {{6,142.37}} on {{November 21}}, up {{0.8%}} on the week. {{10-year Treasury}} yields fell to {{4.18%}}. {{Nvidia}} reported earnings {{Wednesday}} and {{Fed}} minutes are due {{12/18/2026}}.
+
+Model portfolio changes: trim {{SPY}} ({{CUSIP 78462F103}}) by {{2%}}, add to {{AGG}} and {{BND}}. {{Vanguard}} and {{iShares}} both cut fees. The {{Form 1099-B}} deadline is {{1/31}} and the {{IRS}} mileage rate is {{70 cents}}.
+
+Reminder for clients who ask: the {{401(k)}} limit is {{$24,500}} for next year, {{IRA}} limit {{$7,500}}, and the {{RMD}} age is {{73}}. Call {{1-800-829-1040}} for the {{IRS}} or {{1-800-772-1213}} for {{Social Security}}. Our office hours are {{9 to 5}}.
+
+Contact for questions about this note: [[Greta Lindholm|NAME]] at [[239-555-0166|CONTACT]].
+
+Disclosures: past performance is not indicative of future results. {{Phone}}, {{Email}} and {{Address}} are the field labels in the client form, nothing more.

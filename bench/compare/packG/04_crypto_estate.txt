@@ -1,0 +1,11 @@
+Estate inventory, digital assets. Client: [[Tobias Wekesa|NAME]] (deceased 2025). Executor is his sister [[Naledi Wekesa|NAME]].
+
+Coinbase login: [[twekesa@proton.example|CONTACT]]
+Ledger hardware wallet PIN is [[7731|SECRET]]
+ETH wallet [[0x71C7656EC7ab88b098defB751B7401B5f6d8976F|CRYPTO]]
+BTC cold storage [[bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq|CRYPTO]]
+Legacy BTC [[3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy|CRYPTO]]
+Seed phrase on a steel plate in the safe deposit box: [[witch collapse practice feed shame open despair creek road again ice least|SECRET]]
+Safe deposit box [[#4417|ID]] at {{First Horizon}}, second key held by Naledi.
+
+Bitcoin was down {{4.2%}} this week and {{Coinbase}} ({{COIN}}) closed at {{$241.18}}.

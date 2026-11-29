@@ -43,7 +43,7 @@ function after(labels: string, bare = false): string {
   const full = String.raw`(?:${NUMW}${GAP}(?:[:#=]|is|was)?|[:#=])`;
   // A label that is unmistakable may sit right before the value, or after a comma: "PIN, 771206".
   const tail = bare ? String.raw`(?:${NUMW}${GAP}(?:[:#=,]|is|was)?|[:#=,])?` : full;
-  return String.raw`(?<=\b(?:${labels})\b${GAP}${tail}${GAP})`;
+  return String.raw`(?<=\b(?:${labels})\b${GAP}(?:\([^)\n]{1,15}\)${GAP})?${tail}${GAP})`;
 }
 
 /** An identifier of four to twenty four letters, digits and hyphens that holds at least one digit. */

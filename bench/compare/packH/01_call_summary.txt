@@ -1,0 +1,9 @@
+Summary of Tuesday's video call with the Castellanos-Reyes household
+
+Attendees: [[José Castellanos-Reyes|NAME]], his wife [[Imelda|NAME]], their daughter [[Marisol|NAME]] (joined from {{Austin}}), and our associate [[Dwayne Pettiford|NAME]].
+
+José is 63 and plans to retire from {{Lakeland Electric}} in {{March}}. Imelda still teaches at {{Cypress Creek Elementary}}. Marisol is expecting and asked whether the {{529}} can be changed to her unborn child.
+
+Contact preferences: José's cell is [[(863) 555-0171|CONTACT]], Imelda prefers email at [[imelda.cr@sunmail.example|CONTACT]], and the best time is after {{6pm}}. They live at [[407 Pecan Grove Circle|ADDR]] in {{Lakeland}}, [[33803|ADDR]].
+
+Action items: send {{Form 5500}} questions to Dwayne; confirm José's pension election by {{Feb 15}}. His pension ID is [[LE-0048821|ID]] and the plan administrator's number is {{1-866-555-0140}}.

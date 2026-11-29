@@ -1,0 +1,7 @@
+Account Number,Account Title,Tax ID,Market Value,Ticker,CUSIP
+[[7742-190335|ACCT]],[[Harlan J Pruett IRA|NAME|harlan,pruett]],[[***-**-5817|ID]],{{$412,882.10}},{{VTI}},{{922908769}}
+[[7742-190336|ACCT]],[[Harlan J Pruett Roth IRA|NAME|harlan,pruett]],[[***-**-5817|ID]],{{$88,214.55}},{{VXUS}},{{921909768}}
+[[5530-221907|ACCT]],[[Winifred Aldous TOD|NAME|winifred,aldous]],[[***-**-0392|ID]],{{$301,004.77}},{{BND}},{{921937835}}
+[[5530-221908|ACCT]],[[Aldous Family Trust|NAME|aldous]],[[83-6120475|ID]],{{$1,205,440.00}},{{AAPL}},{{037833100}}
+
+Totals tie to custodian statement dated {{11/14}}. Questions to the {{Schwab}} service desk at {{800-435-4000}}.

@@ -1,0 +1,14 @@
+Auto transcript, review meeting, recorded with consent
+
+Speaker 1 (Phil): ok so we have [[Priya Raghunathan|NAME]] and her husband [[Arun|NAME]] with us today. Good to see you both.
+Speaker 2 (Priya): thanks [[Phil|NAME]]. quick thing before we start, we moved. its [[ninety one oh four Quail Hollow Road|ADDR|quail,hollow]] now, thats in {{Bonita Springs}}, zip [[three four one three five|SPOKEN]].
+Speaker 1: got it. and the phone is still the same?
+Speaker 2: no new cell, its [[two three nine, five five five, oh one nine eight|SPOKEN]].
+Speaker 3 (Arun): and my email changed too, its [[a r u n dot r at raghunathan family dot example|SPOKEN]]. i can spell that.
+Speaker 1: please. also for the {{529 plan}} i need [[Anika|NAME]]'s date of birth, thats your daughter right
+Speaker 2: yes anika, born [[march third two thousand eleven|SPOKEN]].
+Speaker 1: and the social for the custodial piece
+Speaker 3: its [[four five one, seven zero, nine three one four|SPOKEN]].
+Speaker 1: thanks. [[Dr. Nakamura|NAME]] your cardiologist signed the disability letter? that goes in the file for the {{LTC}} quote.
+Speaker 2: yes, [[Hiroshi Nakamura|NAME]]. his office is Naples Heart Associates.
+Speaker 1: perfect. rates are {{4.35 percent}} on the {{ladder}}, we can lock {{six months}} of {{T-bills}} today.

@@ -1,0 +1,10 @@
+Dear Mr. [[Lindgren|NAME]],
+
+Enclosed are the 2025 returns for you and [[Astrid|NAME]]. Your SSN [[473-82-1196|ID]] and Astrid's [[480-15-7732|ID]] appear on page 1. The refund of {{$3,412}} will be deposited to your {{Wells Fargo}} checking account, routing [[063107513|ACCT]], account [[7741903225|ACCT]]. Prior year AGI was {{$187,402}} (needed to e-file).
+
+Your business, {{Lindgren Marine LLC}}, uses EIN [[84-3920174|ID]]. Please keep the preparer PTIN [[P01837745|ID]] confidential.
+
+We mailed originals to [[PO Box 880|ADDR]], [[Sarasota|ADDR]], FL [[34230|ADDR]]. If anything looks wrong, call [[Hanna Voss|NAME]], CPA at [[941-555-0133|CONTACT]].
+
+Sincerely,
+[[Hanna Voss|NAME]]

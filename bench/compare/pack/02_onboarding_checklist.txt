@@ -1,0 +1,21 @@
+NEW ACCOUNT PAPERWORK CHECKLIST (draft, do not send)
+
+Client: [[Marcus Whitcomb|NAME]] and [[Dana Whitcomb|NAME]], joint, JTWROS
+Rollover IRA at {{Schwab}}, acct # [[6618-4472|ACCT]] (pending, not funded)
+Transfer from {{Fidelity}} NetBenefits plan acct [[X21-448170|ACCT]]
+Fidelity contact: [[Lorraine Beck|NAME]], 800-555-0129 ext. 4417 (rollover desk)
+
+Wire instructions the client gave us (verify by phone before using!!)
+  Bank: {{Chase}}
+  ABA routing: [[021000021|ACCT]]
+  Acct: [[483920117764|ACCT]]
+  Beneficiary: [[Marcus A. Whitcomb|NAME]]
+  Memo: rollover
+
+Debit card on file for fees: [[4532 7801 0805 9037|ACCT]] exp 08/28 cvv [[417|ACCT]]
+Backup card: [[5271 8426 6409 9302|ACCT]]
+
+Still needed from [[Dana|NAME]]: copy of driver license, voided check, signed ACAT form.
+Employer ID for the LLC they co-own: [[47-2918365|ID]]
+Beneficiaries to enter: their daughter [[Caroline Whitcomb-Reyes|NAME]] (primary), son [[Teodor|NAME]] (contingent).
+Reminder: {{Form 5305-SEP}} not needed, this is a plain rollover. Call {{Schwab}} at {{1-800-435-4000}} if the account number does not show up.

@@ -1,0 +1,15 @@
+From: [[Pete Galloway|NAME]]
+To: [[Michael|NAME]]
+Subject: Q3 complaint log and books and records follow ups
+
+Michael,
+
+Here is the Q3 log summary. Please do not forward outside the firm.
+
+1. Complaint, 7/12: client [[Harold Stenmark|NAME]] says the fee on his [[Stenmark Family Trust|NAME|stenmark]] account (acct [[9022-1187|ACCT]]) was billed twice. Resolved 7/30, refund of {{$1,840.22}} issued. Rule reference: {{Rule 204-2}}.
+2. Complaint, 8/03: [[Judith Marquez|NAME]] ([[judith.marquez@bayshoreoffice.example|CONTACT]]) said her statement did not match the trade confirm for {{VTI}}. Not substantiated.
+3. Possible Reg S-P incident, 9/09: an assistant emailed [[Thomas Quill|NAME]] his own SSN, [[447-92-0518|ID]], in plain text. Notified him by phone at [[(239) 555-0123|CONTACT]], documented under {{Regulation S-P}} and our {{Form ADV Part 2A}} disclosures.
+
+Annual review items: {{Rule 206(4)-7}} testing, {{Marketing Rule}} review of the website, {{Form CRS}} delivery log, and the cybersecurity policy refresh. The {{SEC}} exam letter from {{2023}} is on the shared drive.
+
+Please send me the retention schedule for client email. Thanks, [[Pete|NAME]]

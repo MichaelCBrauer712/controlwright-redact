@@ -1,0 +1,14 @@
+Family office intake call, digital assets section
+
+Principal: [[Dmitri Volkov|NAME]]. His chief of staff [[Annelise Ward|NAME]] ([[annelise.ward@volkovfo.example|CONTACT]]) was on the call.
+
+Holdings he disclosed:
+- Bitcoin cold storage, receiving address [[1KoMHnmchmYmJNk1Ada11f1kp8V67o9dnh|CRYPTO]], second wallet [[1D2SuTdmSAagihyKv2VPBrRHnyWe8wmDtr|CRYPTO]]
+- Ethereum wallet [[0x0155374e166d86dbd35af85e75551032ef924fb2|CRYPTO]], mostly staked
+- Exchange account on {{Coinbase}} under [[dmitri.volkov@volkovfo.example|CONTACT]], 2FA is on his phone [[+1 212 555 0114|CONTACT]]
+
+[[Annelise|NAME]] mentioned that someone wrote the recovery phrase on a card in the office safe: [[orbit lemon canyon drift velvet hammer pistol anchor ribbon tunnel garden salute|SECRET]]. We told her to move it and never email it or paste it into anything.
+
+API key for the read only portfolio tracker: [[355a0f13822ad32fe04c049bc265f1f9d53eb8f2d66b5c08d7e6921d6754c929|SECRET]]
+
+Values quoted: about {{4.2 BTC}} and {{61 ETH}}, total roughly {{$9.8 million}}. {{IBIT}} and {{ETHA}} were discussed as a spot ETF alternative. Next meeting {{Thursday}} at {{2:30 pm}}.

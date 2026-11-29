@@ -1,0 +1,9 @@
+Beneficiary review, Fairweather household (prepared for [[Gordon Fairweather Jr.|NAME]])
+
+Primary: [[Odalys Fairweather|NAME]] (spouse), SSN [[512-60-3349|ID]], DOB [[04-19-1962|DATE]]
+Contingent: [[Calloway Fairweather|NAME]] (son), SSN [[531-44-9087|ID]], DOB [[11-02-1991|DATE]]
+Contingent: [[Rennie Fairweather-Boyd|NAME]] (daughter), DOB [[07-30-1994|DATE]]
+
+Accounts: {{Fidelity}} IRA ending [[7710|ACCT]], Schwab brokerage [[5530 8812 0044|ACCT]], and the {{Prudential}} annuity, contract [[A-4410293|ACCT]].
+Wire instructions for the estate: ABA [[061000052|ACCT]], account [[2203 7781 9004|ACCT]], bank {{Bank of America}}, SWIFT {{BOFAUS3N}}.
+Zelle goes to [[239-555-0192|CONTACT]].

@@ -1,9 +1,10 @@
-import { COMMON_WORDS, FIRST_NAMES, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
+import { COMMON_WORDS, FIRST_NAMES, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
 import { tokenize, type Token } from './normalize.js';
 import type { Span } from './types.js';
 
 const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
-const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc']);
+const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc', 'thanks', 'thx']);
+const NOT_A_PERSON = new Set(['driver', 'insured', 'owner', 'member', 'patient', 'client', 'customer', 'user', 'employee', 'applicant', 'borrower', 'tenant', 'beneficiary', 'account', 'holder', 'trustee', 'executor', 'agent', 'advisor', 'adviser', 'plan', 'policy', 'person', 'spouse', 'minor', 'child', 'parent', 'guardian', 'payee', 'payer', 'claimant', 'passenger', 'resident', 'citizen', 'taxpayer', 'employer', 'company', 'firm', 'business', 'individual', 'participant', 'subscriber', 'dependent', 'prospect', 'household', 'family']);
 const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
 /** Words that follow a profile label without being a person: "Patient ID", "Client No.". */
 const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list']);
@@ -46,7 +47,9 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   const push = (a: number, b: number, confidence: number, source: Span['source'], reason: string, weak = false) => {
     for (let k = a; k <= b; k++) taken[k] = true;
     const start = tokens[a].start;
-    const end = tokens[b].end;
+    let end = tokens[b].end;
+    // "Gordon Fairweather Jr." keeps its abbreviation period with the name, so no stray dot is left behind.
+    if (/^(?:jr|sr)$/.test(tokens[b].fold) && text[end] === '.') end += 1;
     const slice = text.slice(start, end);
     out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason, ...(weak ? { weak: true } : {}) });
   };
@@ -110,6 +113,117 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     if (last >= 0) push(i, last, FIRST_NAMES.has(t.fold) || last > i ? 0.7 : 0.55, 'context', `Name after "${m[0].trim()}"`);
   }
 
+  // "Ostrander, Gerald F." as a header or list entry: a surname, a comma, a known first name and maybe an initial.
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (taken[i] || taken[i + 1]) continue;
+    const a = tokens[i];
+    const b = tokens[i + 1];
+    if (!nameLike(a) || a.initial || a.fold.length < 3 || !nameLike(b) || b.initial || !FIRST_NAMES.has(b.fold)) continue;
+    if (!/^,[ \t]+$/.test(text.slice(a.end, b.start))) continue;
+    // "Sharon Kowalski, Amy Perez and Andrew Campbell" is a list of full names, not "Kowalski, Amy".
+    const p = tokens[i - 1];
+    if (p && (p.shape === 'title' || p.shape === 'upper') && !isTitleWord(p.fold) && /^[ \t]+$/.test(text.slice(p.end, a.start))) continue;
+    const q = tokens[i + 2];
+    if (q && (q.shape === 'title' || q.shape === 'upper') && !q.initial && /^[ \t]+$/.test(text.slice(b.end, q.start)) && nameLike(q)) continue;
+    let last = i + 1;
+    const c = tokens[i + 2];
+    if (c && c.initial && !taken[i + 2] && /^[ \t]+$/.test(text.slice(b.end, c.start))) last = i + 2;
+    push(i, last, 0.78, 'context', 'Surname, first name');
+  }
+
+  // Transcript speaker labels: "Speaker 1 (Phil):"
+  for (const m of text.matchAll(/\bspeaker[ \t]*\d*[ \t]*\(([\p{L}'’-]{2,24})\)/giu)) {
+    const at = m.index! + m[0].indexOf('(') + 1;
+    const ti = tokens.findIndex((t) => t.start === at);
+    if (ti < 0 || taken[ti] || !nameLike(tokens[ti])) continue;
+    push(ti, ti, 0.85, 'context', 'Name beside a speaker label');
+  }
+
+  // "Anika's date of birth", "Wendy's IRA": a name followed by a possessive and a personal detail.
+  for (const m of text.matchAll(/(?<![\p{L}])([\p{L}'’-]{3,})['’]s[ \t]+(?:date[ \t]+of[ \t]+birth|dob|birth[ \t]*day|ssn|social(?:[ \t]+security)?|address|phone|cell|e-?mail|account|ira|roth|401\(?k\)?|statement|portfolio|beneficiar\w*|passport|licen[sc]e)\b/giu)) {
+    const ti = tokens.findIndex((t) => t.start === m.index);
+    if (ti < 0 || taken[ti] || !nameLike(tokens[ti]) || NOT_A_PERSON.has(tokens[ti].fold)) continue;
+    push(ti, ti, 0.72, 'context', 'Name before a possessive and a personal detail');
+  }
+
+  // A word that opens a line or a bullet and is followed by "wants", "said", "asked": "- Bea wants the RMD sent".
+  const OPENER = new Set(['wants', 'wanted', 'said', 'says', 'asked', 'asks', 'mentioned', 'called', 'emailed', 'texted', 'replied', 'confirmed', 'prefers', 'needs']);
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i];
+    if (taken[i] || taken[i + 1] || t.shape !== 'title' || t.initial || t.fold.length < 3 || !nameLike(t) || isFirmWord(t.fold)) continue;
+    const next = tokens[i + 1];
+    if (!OPENER.has(next.fold) || !/^[ \t]+$/.test(text.slice(t.end, next.start))) continue;
+    const lineStart = text.lastIndexOf('\n', t.start - 1) + 1;
+    if (!/^[ \t]*(?:[-*•]|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)?[ \t]*$/.test(text.slice(lineStart, t.start))) continue;
+    push(i, i, 0.55, 'context', 'Name at the start of a note before a verb');
+  }
+
+  // A name followed by the letters a professional puts after it: "Priscilla Nakamura, CPA".
+  const CREDENTIAL = /^,?[ \t]*(?:CPA|CFP|CFA|ChFC|CLU|CPWA|AIF|PFS|Esq|MD|DO|DDS|PhD|JD|MBA|RN|NP|PE|EA|LCSW)\b/;
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i] || !nameLike(tokens[i]) || tokens[i].initial) continue;
+    const last = readName(text, tokens, i);
+    if (last < 0 || last === i && !FIRST_NAMES.has(tokens[i].fold)) continue;
+    if (!CREDENTIAL.test(text.slice(tokens[last].end, tokens[last].end + 14))) continue;
+    push(i, last, 0.82, 'context', 'Name followed by professional letters');
+    i = last;
+  }
+
+  // Registrations on a statement or export: "Harlan J Pruett IRA", "Winifred Aldous TOD", "John A Smith Roth IRA".
+  const ACCOUNT_TITLE = new Set(['ira', 'roth', 'tod', 'jtwros', 'jtten', 'utma', 'ugma', 'rollover', 'sep', 'simple', 'fbo', 'joint', 'inherited', 'beneficiary', 'custodial', 'individual', 'rmd']);
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i] || !nameLike(tokens[i]) || tokens[i].initial || tokens[i].shape !== 'title') continue;
+    const last = readName(text, tokens, i);
+    if (last < 0) continue;
+    const after = tokens[last + 1];
+    if (!after || !ACCOUNT_TITLE.has(after.fold) || !/^[ \t]+$/.test(text.slice(tokens[last].end, after.start))) continue;
+    if (last === i && !FIRST_NAMES.has(tokens[i].fold)) continue;
+    if (last > i && !FIRST_NAMES.has(tokens[i].fold) && !tokens.slice(i, last + 1).some((x) => x.initial) && last - i < 1) continue;
+    push(i, last, 0.78, 'context', 'Name in an account registration');
+    i = last;
+  }
+
+  // Words that label a person and a colon: "Insured: Dorothea Quick". The surname may be an ordinary word such as Quick or Young.
+  const personLabel = /\b(?:insured|patient|policy[ \t]*holder|claimant|borrower|applicant|account[ \t]+holder|customer|member|owner|adjuster|beneficiary|client|spouse|co-?owner|payee|payer|employee|contact|resident|tenant|guarantor|signer|witness|deceased|decedent|primary|contingent|secondary|borrowers?|co-?borrowers?|joint[ \t]+owner|account[ \t]+owner|insureds?|patients?)[ \t]*:[ \t]+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || t.shape !== 'title' || t.initial || !nameLike(t)) continue;
+    if (!personLabel.test(text.slice(Math.max(0, t.start - 30), t.start))) continue;
+    let last = i;
+    for (let k = i + 1; k < tokens.length && k <= i + 2; k++) {
+      const u = tokens[k];
+      if (!sameLine(text, tokens[k - 1], u) || !/^[ \t]+$/.test(text.slice(tokens[k - 1].end, u.start))) break;
+      if (u.initial) { last = k; continue; }
+      if (u.shape !== 'title' || isOrgWord(u.fold) || isTitleWord(u.fold) || LABEL_STOP.has(u.fold) || /^[ \t]*:/.test(text.slice(u.end, u.end + 3))) break;
+      last = k;
+    }
+    if (last === i && !FIRST_NAMES.has(t.fold)) continue;
+    push(i, last, 0.8, 'context', 'Name after a label such as Insured or Patient');
+    // "Borrowers: Beatrice Obuya and Terrence Obuya": a second person after and or an ampersand.
+    const joiner = tokens[last + 1];
+    const j = joiner && joiner.fold === 'and' && /^[ \t]+$/.test(text.slice(tokens[last].end, joiner.start)) ? last + 2 : /^[ \t]+&[ \t]+$/.test(text.slice(tokens[last].end, (tokens[last + 1] ?? tokens[last]).start)) ? last + 1 : -1;
+    if (j > 0 && j < tokens.length && !taken[j] && nameLike(tokens[j]) && tokens[j].shape === 'title') {
+      const k2 = readName(text, tokens, j);
+      if (k2 >= 0 && (k2 > j || FIRST_NAMES.has(tokens[j].fold))) push(j, k2, 0.75, 'context', 'Second name after a label and the word and');
+    }
+    i = last;
+  }
+
+  // A known first name next to a verb or a handing over word: "Jerry called", "sent Jerry the memo", "goes by Wendy".
+  const NAME_VERBS = new Set(['called', 'calls', 'says', 'said', 'wants', 'wanted', 'mentioned', 'asked', 'asks', 'emailed', 'texted', 'confirmed', 'agreed', 'replied', 'thinks', 'prefers', 'needs', 'needed', 'wrote', 'told', 'is', 'was', 'will', 'would', 'has', 'had', 'feels', 'plans', 'retired', 'lives', 'works']);
+  const handover = /\b(?:sent|send|told|tell|asked|ask|thanked|reminded|notified|forwarded\s+to|cc'?d|saw|visited|goes\s+by|known\s+as|nicknamed)[ \t]+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || t.shape !== 'title' || t.initial || !FIRST_NAMES.has(t.fold) || COMMON_WORDS.has(t.fold) || isOrgWord(t.fold) || isFirmWord(t.fold)) continue;
+    // "JPMorgan Chase said" and "Jerry Ostrander called" end in a word that belongs to a longer capitalised name.
+    const prev = tokens[i - 1];
+    if (prev && (prev.shape === 'title' || prev.shape === 'upper') && !isTitleWord(prev.fold) && /^[ \t]+$/.test(text.slice(prev.end, t.start))) continue;
+    const next = tokens[i + 1];
+    const after = next && /^[ \t]+$/.test(text.slice(t.end, next.start)) ? next : null;
+    if (after && NAME_VERBS.has(after.fold) && !taken[i + 1]) push(i, i, 0.66, 'context', 'First name before a verb');
+    else if (handover.test(text.slice(Math.max(0, t.start - 14), t.start))) push(i, i, 0.66, 'context', 'First name after a handing over word');
+  }
+
   // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"
   const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
   // Form style labels: "Spouse Hoa", "Emergency contact: Margaret"
@@ -128,6 +242,15 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     if (!roleLead) continue;
     const last = readName(text, tokens, i);
     if (last >= 0) push(i, last, 0.72, 'context', 'Name after a role such as CPA, attorney or family member');
+  }
+
+  // A family word with no "his" or "their" in front: "son Teodor", "grandson Tyler", "wife Susan".
+  const kin = /\b(?:son|daughter|grandson|granddaughter|brother|sister|nephew|niece|wife|husband|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter|ex[- ]wife|ex[- ]husband)[ \t]+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    if (taken[i] || !nameLike(tokens[i]) || tokens[i].initial) continue;
+    if (!kin.test(text.slice(Math.max(0, tokens[i].start - 18), tokens[i].start))) continue;
+    const last = readName(text, tokens, i);
+    if (last >= 0) push(i, last, 0.7, 'context', 'Name after a family word');
   }
 
   // Words a profile says introduce a person in its documents: "Patient: Maria Lopez", "plaintiff John Reyes", "insured Dana Cole".

@@ -281,7 +281,7 @@ export class Gateway {
 
   private resolveHandle(p: ParamConfig, raw: string): string {
     const t = raw.trim().replace(/\\/g, '');
-    if (!/^\[?[A-Z]+_\d+(?:_[A-Z]+)?\]?$/.test(t)) throw new UserError(`${p.name} needs a token such as [${p.handle}_1] taken from an earlier result, not a real value.`);
+    if (!/^\[?[A-Z]+_\d+(?:_[A-Z]+)?(?:_V\d+)?\]?$/.test(t)) throw new UserError(`${p.name} needs a token such as [${p.handle}_1] taken from an earlier result, not a real value.`);
     const token = t.startsWith('[') ? t : `[${t}]`;
     const e = this.session.vault.entries.get(token);
     if (!e) throw new UserError(`${token} is not a token this session has issued. Use a token from an earlier result.`);

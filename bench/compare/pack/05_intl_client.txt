@@ -1,0 +1,20 @@
+International client file, UK resident (US citizen)
+
+Name: [[Oliver Pemberton-Hale|NAME]]
+Home: [[14 Wharfedale Mews|ADDR]], Harrogate, [[HG1 4PT|ADDR]], United Kingdom
+Phone: [[+44 7700 900482|CONTACT]] (mobile), [[+44 1423 555019|CONTACT]] (home)
+Email: [[oliver.ph@pemberton-hale.example|CONTACT]]
+UK National Insurance number: [[JG 10 36 57 B|ID]]
+US SSN: [[419-38-6227|ID]]
+Passport (US): number [[563910274|ID]], issued {{2021}}
+UK ISA at a high street bank, sort code 20-45-67, account [[53841297|ACCT]]
+
+Bank for incoming wires: IBAN [[GB82WEST12345698765432|ACCT]], bank {{Westminster Bank}}. His wife [[Imogen|NAME]] has a separate Irish account, IBAN [[IE29AIBK93115212345678|ACCT]].
+
+Canadian side (his late mother's estate, executor is his sister [[Fiona Pemberton|NAME]] in Calgary):
+  Estate SIN [[432 750 552|ID]]
+  Canadian phone [[403-555-0147|CONTACT]]
+
+German pension (via former employer): Steuer-ID [[86095742719|ID]], IBAN [[DE89370400440532013000|ACCT]].
+
+Note for compliance: {{FATCA}} and {{FBAR}} filings are with the CPA, [[Gregor Ashdown|NAME]]. The {{PFIC}} issue on his UK funds is still open. Dollar/sterling rate we are using is {{1.27}}.

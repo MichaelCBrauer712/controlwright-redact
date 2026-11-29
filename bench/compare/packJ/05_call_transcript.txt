@@ -1,0 +1,8 @@
+Call transcript, 11/03, {{client review}}
+[00:00:12] Advisor: Thanks for joining. Can you confirm your full name for the record?
+[00:00:16] Client: Yes, it is [[Wilhelmina Strand|NAME]]. That is W I L H E L M I N A, Strand.
+[00:00:24] Advisor: And the account we are talking about today ends in what?
+[00:00:29] Client: Account number [[five five two zero, nine nine one four|SPOKEN]]. My husband [[Gustav|NAME]] has his own, that is [[seven seven three one eight eight zero two|SPOKEN]].
+[00:00:41] Advisor: Great. Your phone on file is [[two three nine, five five five, oh one three three|SPOKEN]], correct?
+[00:00:47] Client: Correct. Send the statements to [[w.strand@example.com|CONTACT]], please. We moved to [[3302 Seagrass Lane|ADDR]] last spring.
+[00:01:05] Advisor: Understood. {{Vanguard}} will take about five business days.

@@ -1,0 +1,3 @@
+Desk note, {{Nov 24}}. Customer [[Ernestine Vaughn]] (customer id [[CU-0044812]]) called about order # [[88120934]] for {{AAPL}}; the confirmation number is [[XC-77310]] and it settled at {{Pershing}}.
+She wants her IRA moved. ACAT transfer [[20261104889]] is pending with {{Schwab}}. Her trusted contact is her daughter [[Margit Vaughn]], [[239-555-0147]].
+Rep code [[WF4418]] is [[Dana Whitfield]]. Please log this under complaint no. [[ARB-2026-0441]] because she said the fill price was wrong. {{FINRA}} Rule {{4513}} applies.

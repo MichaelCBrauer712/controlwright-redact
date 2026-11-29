@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { describeCounts, domText, findPrompt, fileKind, findSendButton, isSendButton, isTextFile, lastReply, maskedName, readText, sameText, sendButtonsNear, writeText } from '../src/extension/dom.js';
+import { describeCounts, domText, findPrompt, focusedEditable, readSelection, writeSelection, fileKind, findSendButton, isSendButton, isTextFile, lastReply, maskedName, readText, sameText, sendButtonsNear, writeText } from '../src/extension/dom.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -236,5 +236,49 @@ describe('file helpers', () => {
     expect(maskedName('my.client.list.csv')).toBe('my.client.list masked.csv');
     expect(maskedName('README')).toBe('README masked');
     expect(maskedName('.env')).toBe('.env masked');
+  });
+});
+
+describe('any field hotkey helpers', () => {
+  it('finds only the field the cursor is in, and never guesses another one', () => {
+    html('<input id="a" type="text"><textarea id="b"></textarea><input id="c" type="email"><input id="p" type="password">');
+    expect(focusedEditable(document)).toBeNull();
+    const c = document.getElementById('c') as HTMLInputElement;
+    c.focus();
+    expect(focusedEditable(document)).toBe(c);
+    (document.getElementById('p') as HTMLInputElement).focus();
+    expect(focusedEditable(document)).toBeNull();
+  });
+  it('skips the extension\'s own element and read only fields', () => {
+    html('<div id="own"><textarea id="t"></textarea></div><input id="r" readonly>');
+    (document.getElementById('t') as HTMLTextAreaElement).focus();
+    expect(focusedEditable(document, document.getElementById('own')!)).toBeNull();
+    (document.getElementById('r') as HTMLInputElement).focus();
+    expect(focusedEditable(document)).toBeNull();
+  });
+  it('reads the selected part of a text field and nothing when nothing is selected', () => {
+    const t = document.createElement('textarea');
+    t.value = 'Call Robert on 555-0100 today';
+    document.body.append(t);
+    expect(readSelection(t)).toBeNull();
+    t.setSelectionRange(5, 11);
+    expect(readSelection(t)).toEqual({ kind: 'field', text: 'Robert', start: 5, end: 11 });
+    t.setSelectionRange(0, 0);
+    expect(readSelection(t)).toBeNull();
+  });
+  it('replaces only the selected part of a text field and tells the page', async () => {
+    const t = document.createElement('textarea');
+    t.value = 'Call Robert on 555-0100 today';
+    document.body.append(t);
+    let inputs = 0;
+    t.addEventListener('input', () => inputs++);
+    t.setSelectionRange(5, 11);
+    const part = readSelection(t)!;
+    expect(await writeSelection(t, '[NAME_1]', part)).toBe(true);
+    expect(t.value).toBe('Call [NAME_1] on 555-0100 today');
+    expect(inputs).toBe(1);
+    // a second pass replaces the masked text, which has a new length
+    expect(await writeSelection(t, '[NAME_1] [PHONE_1]', { kind: 'field', text: '[NAME_1]', start: 5, end: 13 })).toBe(true);
+    expect(t.value).toBe('Call [NAME_1] [PHONE_1] on 555-0100 today');
   });
 });

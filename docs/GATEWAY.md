@@ -71,7 +71,7 @@ A configuration is one JSON file. It is checked as untrusted input when the gate
 | `fields[].mode` | `keep`, `drop`, `scan`, or an entity type: NAME, TRUST, ACCOUNT, CLIENTID, SSN, EIN, EMAIL, PHONE, DOB, ADDRESS and the others the engine knows. |
 | `defaultMode` | What happens to a text field no rule and no field name covers. `scan` (the default) runs full detection on it. `keep` and `drop` are allowed and `keep` produces a warning at start up. |
 | `allowlist` | Phrases never masked as names, such as the firm and its staff. |
-| `profiles` | Industry rule sets to switch on (advisor, cpa, insurance, legal, healthcare). |
+| `profiles` | Industry rule sets to switch on (advisor, cpa, insurance, legal, healthcare, brokerdealer, devops, mortgage, hr, crm). |
 
 Strings that are short, hold no run of six or more digits, no at sign and nothing shaped like an SSN are kept automatically when nothing says otherwise, which is how labels such as "Roth IRA" and "Fidelity" pass through. Everything else without a rule is scanned.
 

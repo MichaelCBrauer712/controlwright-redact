@@ -10,8 +10,8 @@ async function mask(profiles: string[], text: string, roster?: string) {
 }
 
 describe('profile catalogue', () => {
-  it('has the five industries, each with something of its own', () => {
-    expect(PROFILE_IDS).toEqual(['advisor', 'cpa', 'insurance', 'legal', 'healthcare']);
+  it('has the ten industries, each with something of its own', () => {
+    expect(PROFILE_IDS).toEqual(['advisor', 'cpa', 'insurance', 'legal', 'healthcare', 'brokerdealer', 'devops', 'mortgage', 'hr', 'crm']);
     for (const id of PROFILE_IDS) {
       const p = PROFILES[id];
       expect(p.covers.length).toBeGreaterThan(2);
@@ -189,5 +189,62 @@ describe('spreadsheet columns', () => {
     s.settings.profiles = ['healthcare'];
     const r = await s.scrubCsv(csv);
     expect(r.text.split('\n')[1]).toBe('[MRN_1],[NAME_1],[DATE_1],150.00');
+  });
+});
+
+describe('broker dealers', () => {
+  const text = `Customer ID: C-884102 placed order # 77310244, confirmation number ZX88120.
+ACAT transfer 20261104889, wire ref FD20261104-77. CRD 4821907. Complaint no. ARB-2026-0441. Rep code WF4418.
+Cleared through Pershing and Apex Clearing; FINRA reviewed it. Registered rep: Dana Whitfield.`;
+  it('masks the identifiers on a desk note and keeps the firms and regulators', async () => {
+    const r = await mask(['brokerdealer'], text);
+    expect(r.text).toMatch(/Customer ID: \[CLIENTID_1\]/);
+    expect(r.text).toMatch(/order # \[CLIENTID_2\]/);
+    expect(r.text).toMatch(/confirmation number \[CLIENTID_3\]/);
+    expect(r.text).toMatch(/ACAT transfer \[ACCOUNT_1\]/);
+    expect(r.text).toMatch(/wire ref \[ACCOUNT_2\]/);
+    expect(r.text).toMatch(/CRD \[LICENSE_1\]/);
+    expect(r.text).toMatch(/Complaint no\. \[CASE_1\]/);
+    expect(r.text).toMatch(/Rep code \[LICENSE_2\]/);
+    expect(r.text).toContain('Cleared through Pershing and Apex Clearing; FINRA reviewed it.');
+    expect(r.text).toContain('Registered rep: [NAME_1]');
+  });
+  it('does not turn plain money or years after the word wire into references', async () => {
+    const r = await mask(['brokerdealer'], 'We sent a wire transfer of 2026 shares and a wire for the fee.');
+    expect(r.text).toBe('We sent a wire transfer of 2026 shares and a wire for the fee.');
+  });
+});
+
+describe('devops and security', () => {
+  it('masks accounts, tenants, users, MAC addresses and key fingerprints, and keeps the tools', async () => {
+    const r = await mask(['devops'], 'AWS account 123456789012 assumed arn:aws:iam::123456789012:role/deploy. user: jsmith42 on 00:1A:2B:3C:4D:5E. Tenant id: 3f2504e0-4f89-41d3-9a0c-0305e82c3301. Key SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8. Okta and CrowdStrike flagged it in Splunk.');
+    expect(r.text).toContain('AWS account [ACCOUNT_1] assumed arn:aws:iam::[ACCOUNT_1]:role/deploy.');
+    expect(r.text).toContain('user: [CUSTOM_1] on [IP_1].');
+    expect(r.text).toContain('Tenant id: [ACCOUNT_2].');
+    expect(r.text).toContain('Key [SECRET_1].');
+    expect(r.text).toContain('Okta and CrowdStrike flagged it in Splunk.');
+  });
+  it('leaves system accounts and ordinary words alone', async () => {
+    const r = await mask(['devops'], 'user: admin and login: root and user: guest are system accounts. The account id field is required.');
+    expect(r.text).toBe('user: admin and login: root and user: guest are system accounts. The account id field is required.');
+  });
+});
+
+describe('mortgage, human resources and sales', () => {
+  it('masks loan, MERS, escrow and NMLS numbers and keeps agencies and investors', async () => {
+    const r = await mask(['mortgage'], 'Borrower: Hollis Aberdeen, loan number 0087-554120-3, MIN 1000123-4567890123-4, NMLS 188442, escrow no. ES-221904. Fannie Mae and Freddie Mac.');
+    expect(r.text).toBe('Borrower: [NAME_1], loan number [CLIENTID_1], MIN [CLIENTID_2], NMLS [LICENSE_1], escrow no. [CLIENTID_3]. Fannie Mae and Freddie Mac.');
+  });
+  it('masks employee numbers and employment dates, and keeps payroll systems', async () => {
+    const r = await mask(['hr'], 'Employee: Teodora Marchetti, employee ID E-558214, hired 03/14/2019, terminated March 3, 2026. Grievance no. GR-2026-014. Workday and ADP.');
+    expect(r.text).toBe('Employee: [NAME_1], employee ID [CLIENTID_1], hired [DATE_1], terminated [DATE_2]. Grievance no. [CASE_1]. Workday and ADP.');
+  });
+  it('leaves a date with no employment label alone', async () => {
+    const r = await mask(['hr'], 'The policy review is on 03/14/2019 in the main office.');
+    expect(r.text).toBe('The policy review is on 03/14/2019 in the main office.');
+  });
+  it('masks CRM record ids, quote numbers and personal LinkedIn links, and keeps the tools', async () => {
+    const r = await mask(['crm'], 'Contact Ravindra Pillai, lead id 00Q5g00000AbCdEFGH, deal id 884213, quote # Q-2026-0441, https://www.linkedin.com/in/ravindra-pillai-8841/ via Salesforce and HubSpot.');
+    expect(r.text).toBe('Contact [NAME_1], lead id [CLIENTID_1], deal id [CLIENTID_2], quote # [CLIENTID_3], [URL_1] via Salesforce and HubSpot.');
   });
 });

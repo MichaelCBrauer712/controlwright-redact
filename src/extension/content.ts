@@ -1,5 +1,5 @@
 import type { EntityType } from '../core/types.js';
-import { describeCounts, fileKind, findPrompt, findSendButton, isSendButton, isTextFile, lastReply, maskedName, readText, sendButtonsNear, writeText, type Editable } from './dom.js';
+import { describeCounts, fileKind, findPrompt, findSendButton, focusedEditable, isSendButton, isTextFile, lastReply, maskedName, readSelection, readText, sendButtonsNear, writeSelection, writeText, type Editable, type FieldSelection } from './dom.js';
 import { DEFAULT_SETTINGS, STORE, type EngineReply, type EngineRequest, type ExtSettings, type Wire } from './protocol.js';
 
 declare const __EXT_TEST__: boolean | undefined;
@@ -139,25 +139,34 @@ function main(): void {
     showCard(el('h4', { class: 'bad', text: 'Nothing was changed' }), el('p', { text: message }), el('div', { class: 'row' }, closeBtn()));
   }
 
-  function leftoverChips(box: Editable, text: string, leftovers: NonNullable<Extract<EngineReply, { ok: true }>['leftovers']>): HTMLElement | null {
+  function leftoverChips(box: Editable, text: string, leftovers: NonNullable<Extract<EngineReply, { ok: true }>['leftovers']>, part?: FieldSelection | null): HTMLElement | null {
     if (!leftovers.length) return null;
     const wrap = el('div', {}, el('p', { class: 'muted', text: 'These look like personal data but were not masked:' }));
     for (const l of leftovers.slice(0, 8)) {
       const type: EntityType = /@/.test(l.text) ? 'EMAIL' : /\d/.test(l.text) ? 'ACCOUNT' : 'NAME';
       wrap.append(
-        el('span', { class: 'chip', title: l.reason }, l.text, btn('Mask it', () => void maskPrompt({ box, text, addTerm: { text: l.text, type } }))),
+        part?.kind === 'rich'
+          ? el('span', { class: 'chip', title: l.reason }, l.text)
+          : el('span', { class: 'chip', title: l.reason }, l.text, btn('Mask it', () => void maskPrompt({ box, text, addTerm: { text: l.text, type }, part }))),
       );
     }
     if (leftovers.length > 8) wrap.append(el('p', { class: 'muted', text: `and ${leftovers.length - 8} more.` }));
     return wrap;
   }
 
-  async function maskPrompt(again?: { box: Editable; text: string; addTerm: { text: string; type: EntityType } }): Promise<void> {
+  /**
+   * Masks the prompt box, or with `focusedOnly` the field the cursor is in on any page, and only the selected part of it when something is selected.
+   * `part` carries that selection into a second pass ("Mask it" on a leftover), so the text around it is never touched.
+   */
+  async function maskPrompt(again?: { box: Editable; text: string; addTerm: { text: string; type: EntityType }; part?: FieldSelection | null }, focusedOnly = false): Promise<void> {
     if (busy) return;
-    const box = again?.box ?? findPrompt(document, host);
-    if (!box) return showError('No prompt box was found on this page. Click into the box where you type, then try again.');
-    const text = again?.text ?? readText(box);
-    if (!text.trim()) return showError('The prompt box is empty.');
+    const box = again?.box ?? (focusedOnly ? focusedEditable(document, host) : findPrompt(document, host));
+    if (!box) return showError(focusedOnly ? 'The cursor is not in a text field. Click into the field you want to mask, then press the shortcut again.' : 'No prompt box was found on this page. Click into the box where you type, then try again.');
+    const part = again ? again.part ?? null : focusedOnly ? readSelection(box) : null;
+    const savedRange = part?.kind === 'rich' && window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).cloneRange() : null;
+    const whole = readText(box);
+    const text = again?.text ?? (part ? part.text : whole);
+    if (!text.trim()) return showError(focusedOnly ? 'The field is empty.' : 'The prompt box is empty.');
     busy = true;
     showCard(el('h4', { text: 'Masking…' }), el('p', { class: 'muted', text: text.length > 1500 ? 'Longer text takes a few seconds with the name model.' : 'This stays in your browser.' }));
     const r = await engine({ op: 'scrub', text, rerun: !!again, addTerm: again?.addTerm });
@@ -167,8 +176,10 @@ function main(): void {
       return showError(r.error);
     }
     const masked = r.text ?? text;
-    if (!again) original = { box, text };
-    const wrote = await writeText(box, masked);
+    if (!again) original = { box, text: whole };
+    const wrote = part ? await writeSelection(box, masked, part, savedRange) : await writeText(box, masked);
+    // A second pass replaces the masked text the first one left, which has a new length.
+    const nextPart: FieldSelection | null = part && part.kind === 'field' && typeof part.start === 'number' ? { kind: 'field', text: masked, start: part.start, end: part.start + masked.length } : part;
     if (!wrote) {
       await copy(masked);
       return void showCard(
@@ -180,12 +191,12 @@ function main(): void {
     refreshGuard();
     const summary = describeCounts(r.counts ?? {});
     const kids: Array<Node | string> = [
-      el('h4', { text: r.items ? `Masked ${r.items} item${r.items === 1 ? '' : 's'}` : 'Nothing found to mask' }),
+      el('h4', { text: r.items ? `Masked ${r.items} item${r.items === 1 ? '' : 's'}${part ? ' in the selection' : ''}` : 'Nothing found to mask' }),
       el('p', { text: summary || 'No names, numbers or addresses were recognized. Read your text before you send it.' }),
     ];
     if (afterGuard) kids.push(el('p', { class: 'muted', text: 'Read it, then press Enter or Send.' }));
     afterGuard = false;
-    const left = leftoverChips(box, text, r.leftovers ?? []);
+    const left = leftoverChips(box, text, r.leftovers ?? [], nextPart);
     if (left) kids.push(left);
     kids.push(
       el('div', { class: 'row' },
@@ -601,6 +612,7 @@ function main(): void {
   chrome.runtime.onMessage.addListener((msg: Wire<never>) => {
     if (msg?.cw !== 'command') return;
     if (msg.command === 'mask-prompt') void maskPrompt();
+    if (msg.command === 'mask-field') void maskPrompt(undefined, true);
     if (msg.command === 'restore-reply') void restoreReply();
   });
 

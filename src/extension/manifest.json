@@ -24,7 +24,12 @@
         "https://copilot.microsoft.com/*",
         "https://grok.com/*",
         "https://chat.mistral.ai/*",
-        "https://chat.deepseek.com/*"
+        "https://chat.deepseek.com/*",
+        "https://www.kimi.com/*",
+        "https://kimi.com/*",
+        "https://kimi.moonshot.cn/*",
+        "https://chat.qwen.ai/*",
+        "https://*.zendesk.com/agent/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"
@@ -32,6 +37,7 @@
   ],
   "commands": {
     "mask-prompt": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "Mask the prompt box" },
+    "mask-field": { "suggested_key": { "default": "Alt+Shift+X" }, "description": "Mask the field the cursor is in, or only the selected part, on any page" },
     "restore-reply": { "suggested_key": { "default": "Alt+Shift+R" }, "description": "Restore real values in the selected text or the last reply" }
   },
   "content_security_policy": {

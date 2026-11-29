@@ -63,9 +63,9 @@ Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data ce
 
 Nothing loaded. Every name has to be found by patterns and context rules alone.
 
-Overall: **81.9% fully masked**, 1.4% partly masked, 16.8% missed (2218 items).
+Overall: **81.9% fully masked**, 1.3% partly masked, 16.8% missed (2218 items).
 
-Precision: 99.4% of 1771 masks landed on real personal data. 11 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
+Precision: 99.4% of 1769 masks landed on real personal data. 11 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
 Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cells left untouched.
 
@@ -77,7 +77,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | ADDRESS | 186 | 100.0% | 0.0% | 0.0% |
 | DOB | 93 | 100.0% | 0.0% | 0.0% |
 | EMAIL | 27 | 100.0% | 0.0% | 0.0% |
-| NAME | 1482 | 73.4% | 2.0% | 24.6% |
+| NAME | 1482 | 73.5% | 1.9% | 24.6% |
 | PHONE | 54 | 100.0% | 0.0% | 0.0% |
 | SSN | 20 | 100.0% | 0.0% | 0.0% |
 | TRUST | 5 | 100.0% | 0.0% | 0.0% |
@@ -87,14 +87,14 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
 | easy | 1078 | 97.0% | 0.7% | 2.2% |
-| hard | 162 | 9.9% | 6.2% | 84.0% |
-| medium | 978 | 77.1% | 1.2% | 21.7% |
+| hard | 162 | 9.9% | 5.6% | 84.6% |
+| medium | 978 | 77.2% | 1.1% | 21.7% |
 
 ### By who
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| client | 858 | 71.6% | 3.4% | 25.1% |
+| client | 858 | 71.7% | 3.1% | 25.2% |
 | id | 731 | 98.9% | 0.0% | 1.1% |
 | third | 629 | 76.2% | 0.2% | 23.7% |
 
@@ -104,7 +104,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 |---|---:|---:|---:|---:|
 | chat | 183 | 33.3% | 0.0% | 66.7% |
 | email | 283 | 100.0% | 0.0% | 0.0% |
-| memo | 590 | 95.1% | 1.7% | 3.2% |
+| memo | 590 | 95.3% | 1.4% | 3.4% |
 | narrative | 635 | 69.9% | 0.2% | 29.9% |
 | notes | 527 | 88.6% | 3.6% | 7.8% |
 
@@ -210,7 +210,7 @@ Spreadsheets: 100.0% of personal data cells masked, 100.0% of securities data ce
 
 Same as B with the name model added.
 
-Overall: **92.6% fully masked**, 1.4% partly masked, 6.1% missed (2218 items).
+Overall: **92.6% fully masked**, 1.3% partly masked, 6.1% missed (2218 items).
 
 Precision: 100.0% of 1980 masks landed on real personal data. 0 of 531 decoys (custodians, fund names, firms) were wrongly masked. 0 masks hit ordinary text.
 
@@ -224,7 +224,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 | ADDRESS | 186 | 100.0% | 0.0% | 0.0% |
 | DOB | 93 | 100.0% | 0.0% | 0.0% |
 | EMAIL | 27 | 100.0% | 0.0% | 0.0% |
-| NAME | 1482 | 89.4% | 2.0% | 8.6% |
+| NAME | 1482 | 89.5% | 2.0% | 8.6% |
 | PHONE | 54 | 100.0% | 0.0% | 0.0% |
 | SSN | 20 | 100.0% | 0.0% | 0.0% |
 | TRUST | 5 | 100.0% | 0.0% | 0.0% |
@@ -235,13 +235,13 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 |---|---:|---:|---:|---:|
 | easy | 1078 | 99.3% | 0.0% | 0.7% |
 | hard | 162 | 67.9% | 8.0% | 24.1% |
-| medium | 978 | 89.3% | 1.7% | 9.0% |
+| medium | 978 | 89.4% | 1.6% | 9.0% |
 
 ### By who
 
 | Group | Items | Fully masked | Partly masked | Missed |
 |---|---:|---:|---:|---:|
-| client | 858 | 81.8% | 3.5% | 14.7% |
+| client | 858 | 81.9% | 3.4% | 14.7% |
 | id | 731 | 98.9% | 0.0% | 1.1% |
 | third | 629 | 99.8% | 0.0% | 0.2% |
 
@@ -251,7 +251,7 @@ Spreadsheets: 99.8% of personal data cells masked, 100.0% of securities data cel
 |---|---:|---:|---:|---:|
 | chat | 183 | 84.2% | 0.0% | 15.8% |
 | email | 283 | 100.0% | 0.0% | 0.0% |
-| memo | 590 | 94.6% | 2.2% | 3.2% |
+| memo | 590 | 94.7% | 2.0% | 3.2% |
 | narrative | 635 | 91.5% | 0.0% | 8.5% |
 | notes | 527 | 90.5% | 3.2% | 6.3% |
 

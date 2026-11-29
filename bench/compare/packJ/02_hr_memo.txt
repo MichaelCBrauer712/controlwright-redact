@@ -1,0 +1,9 @@
+CONFIDENTIAL: HR file note, {{Q3 review}}
+
+Employee: [[Teodora Marchetti|NAME]], employee ID [[E-558214|ID]], hired [[03/14/2019|DATE]]
+Manager: [[Corwin Bell|NAME]]
+Home address on file: [[418 Juniper Court Apt 6|ADDR]], {{Naples}}, FL [[34102|ADDR]]
+Personal phone [[239.555.0148|CONTACT]], emergency contact her brother [[Luca Marchetti|NAME]] at [[(239) 555-0166|CONTACT]].
+
+Teodora asked to move her direct deposit to a new account. Routing [[063100277|ACCT]], account [[0048812266|ACCT]]. Payroll will need the form signed before {{Friday}}.
+Her benefits enrollment lists her spouse [[Joaquin Marchetti|NAME]] (born [[1/9/1984|DOB]]) and one dependent. Do not discuss this with her team.

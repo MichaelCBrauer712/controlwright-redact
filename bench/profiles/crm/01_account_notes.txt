@@ -1,0 +1,2 @@
+Account review. Contact [[Ravindra Pillai]], lead id [[00Q5g00000AbCdE]], deal id [[884213]], quote # [[Q-2026-0441]]. His profile is [[https://www.linkedin.com/in/ravindra-pillai-8841/]].
+The champion is [[Wilhelmina Strand]] at {{Acme Logistics}}; she signs in {{DocuSign}}. Primary email [[w.strand@acme-logistics.example]]. Logged in {{Salesforce}} and {{HubSpot}}, next step on {{Zoom}}.

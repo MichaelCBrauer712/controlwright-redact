@@ -1,0 +1,8 @@
+[2:14 PM] dana.r: hey did the Hendrickson transfer clear
+[2:15 PM] kyle: not yet. the receiving custodian wants the med guarantee on the form, i have [[Odessa Hendrickson|NAME]]'s signature but not her DOB
+[2:15 PM] dana.r: its [[11/06/1958|DATE]]. her husband [[Lyle|NAME]] is [[5/22/1955|DATE]]
+[2:16 PM] kyle: ok and acct to receive is [[4417-8820|ACCT]]?
+[2:16 PM] dana.r: no thats the old one. new one is [[8860 1204 77|ACCT]] i think, check with [[Imani Rhodes|NAME]] at {{Raymond James}}
+[2:18 PM] kyle: she emailed me, sig block says [[imani.rhodes@rjadvisor.example|CONTACT]] and cell [[(727) 555-0119|CONTACT]]
+[2:19 PM] dana.r: lol put a note on the file not in the chat, compliance will have our heads
+[2:19 PM] kyle: ha. deleting

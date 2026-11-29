@@ -100,6 +100,19 @@ async def main():
         out3 = await page.input_value("#output")
         check("chip click masks again", "Whitfield" not in out3, out3)
 
+        # audit receipt for the text result
+        import json as _json
+        async with page.expect_download() as dr:
+            await page.click("#receiptBtn")
+        dlr = await dr.value
+        pr = TMP + "/receipt.json"
+        await dlr.save_as(pr)
+        rtext = open(pr).read()
+        rec = _json.loads(rtext)
+        check("audit receipt downloads from the page", dlr.suggested_filename.startswith("controlwright-receipt-") and rec.get("format") == "controlwright-redact-receipt" and rec.get("kind") == "text" and rec["masked"]["total"] >= 1, rtext[:200])
+        check("the receipt holds no client values", "Whitfield" not in rtext and "123-45-6789" not in rtext and "Jane" not in rtext, rtext[:300])
+        check("the receipt carries the app version and a digest", rec["app"]["version"] and len(rec["digest"]) == 64, rtext[:200])
+
         # mask selection
         await page.evaluate("""() => { const r = document.getElementById('review'); const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('trust documents'); if (i >= 0) { const range = document.createRange(); range.setStart(n, i); range.setEnd(n, i + 5); const s = getSelection(); s.removeAllRanges(); s.addRange(range); return; } } }""")
         await page.select_option("#maskType", "CUSTOM")
@@ -157,6 +170,13 @@ async def main():
         p2 = TMP + "/out.csv"
         await dl2.save_as(p2)
         csvout = open(p2).read()
+        async with page.expect_download() as d2r:
+            await page.click("#tableOut .btn.secondary")
+        dl2r = await d2r.value
+        p2r = TMP + "/csv-receipt.json"
+        await dl2r.save_as(p2r)
+        rcsv = _json.loads(open(p2r).read())
+        check("csv result offers an audit receipt that counts what was masked", rcsv.get("kind") == "csv" and rcsv["masked"]["total"] >= 1 and "Smith" not in open(p2r).read(), str(rcsv)[:200])
         check("csv masked", "Smith" not in csvout and "Hargrove" not in csvout and "1234-5678" not in csvout and "AAPL" in csvout, csvout)
 
         # XLSX

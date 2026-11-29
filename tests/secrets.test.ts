@@ -259,6 +259,9 @@ describe('round 4 formats', () => {
     expect(await mask('DOB: 3/3/1950\nEffective 01/01/1999 for the policy')).toBe('DOB: [DOB_1]\nEffective 01/01/1999 for the policy');
     expect(await mask('Whats the DOB?\nPolicy started 4/1/2021 ok')).toBe('Whats the DOB?\nPolicy started 4/1/2021 ok');
   });
+  it('still finds a street address when a number earlier on the line starts a failed match', async () => {
+    expect(await mask('Order ORD-2026-771903 shipped to 1507 Whitcomb Street, Tampa, FL 33606')).toBe('Order [ACCOUNT_1] shipped to [ADDRESS_1]');
+  });
   it('masks a labelled SWIFT or BIC code and nothing else called swift', async () => {
     expect(await mask('Wire to SWIFT: CHASUS33XXX and BIC DEUTDEFF')).toBe('Wire to SWIFT: [ACCOUNT_1] and BIC [ACCOUNT_2]');
     expect(await mask('the swift response was quick')).toBe('the swift response was quick');

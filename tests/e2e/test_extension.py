@@ -34,6 +34,22 @@ PAGES = {
 // An editor that clears itself on Delete without announcing it as an input event, the way the live sites' editors can.
 document.getElementById('box').addEventListener('keydown',e=>{ if(e.key==='Delete'){ e.preventDefault(); e.target.textContent=''; } });
 </script></body>""", None),
+    # a help desk agent screen: a one line subject, a rich reply editor, an internal note and an email field, all on one page
+    "https://acme.zendesk.com/agent/tickets/4": ("""<!doctype html><title>Zendesk mock</title><body>
+<input id="subject" type="text" placeholder="Subject" style="width:300px;height:24px">
+<div id="reply" contenteditable="true" role="textbox" style="min-height:80px;width:400px;border:1px solid #888"></div>
+<textarea id="note" rows="3" cols="60"></textarea>
+<input id="email" type="email" style="width:300px;height:24px">
+<script>
+window.__note='';window.__subject='';
+document.getElementById('note').addEventListener('input',e=>{window.__note=e.target.value});
+document.getElementById('subject').addEventListener('input',e=>{window.__subject=e.target.value});
+</script></body>""", None),
+    # sites that only need to be on the list: a Kimi style box and a Qwen style box
+    "https://www.kimi.com/": ("""<!doctype html><title>Kimi mock</title><body>
+<div id="reply" class="markdown">Hello</div><div id="box" contenteditable="true" role="textbox" style="min-height:60px;width:400px;border:1px solid #888"></div></body>""", None),
+    "https://chat.qwen.ai/": ("""<!doctype html><title>Qwen mock</title><body>
+<div class="markdown" id="reply">Hello</div><textarea id="box" rows="3" cols="60"></textarea></body>""", None),
     # a textarea that keeps its own copy of the value, like a React controlled input
     "https://www.perplexity.ai/": ("""<!doctype html><title>Perplexity mock</title><body>
 <div class="prose" id="reply">Hello</div>
@@ -530,8 +546,90 @@ async def main():
         dropped = await poll(lambda: pop.evaluate("document.getElementById('rulesMsg').textContent.startsWith('Stopped')"))
         check("the team rules can be dropped", dropped, await pop.inner_text("#rulesMsg"))
 
+        # ---- the any field hotkey, on a help desk page, and the new sites
+        async def command_to(pg, cmd):
+            # Like the real shortcut, it goes to the tab in front, and only that one.
+            await pg.bring_to_front()
+            await sw.evaluate("async (c) => { const tabs = await chrome.tabs.query({active: true, lastFocusedWindow: true}); for (const t of tabs) { try { await chrome.tabs.sendMessage(t.id, {cw: 'command', command: c}); } catch (e) {} } }", cmd)
+        async def panel_text(pg):
+            return await pg.evaluate("(document.querySelector('[data-controlwright-redact]').shadowRoot.querySelector('.card')||{}).innerText || ''")
+        async def close_panel(pg):
+            await pg.evaluate("(() => { const b = [...document.querySelector('[data-controlwright-redact]').shadowRoot.querySelectorAll('.card button')].find(x => /^(close|ok|done)$/i.test(x.textContent.trim())); if (b) b.click(); })()")
+
+        zd = await ctx.new_page()
+        await zd.goto("https://acme.zendesk.com/agent/tickets/4")
+        await zd.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+        check("the Zendesk agent screen is on the site list", True)
+
+        # a selection in a text area: only the selected words are masked
+        await zd.click("#note")
+        await zd.keyboard.type("Intro line stays. SSN 412-67-9034 inside. Trailing 239-555-0199 stays.")
+        await zd.evaluate("(() => { const t = document.getElementById('note'); const a = t.value.indexOf('SSN'); const b = t.value.indexOf(' inside.') + ' inside.'.length; t.focus(); t.setSelectionRange(a, b); })()")
+        await command_to(zd, "mask-field")
+        await masked(zd)
+        note = await zd.evaluate("document.getElementById('note').value")
+        check("any field hotkey masks only the selected part of a text area", "Intro line stays. " in note and "[SSN_" in note and "412-67-9034" not in note and note.endswith(" Trailing 239-555-0199 stays."), note)
+        check("the page's own state sees the partial change", await zd.evaluate("window.__note") == note)
+        check("the panel says it masked the selection", "in the selection" in await panel_text(zd), await panel_text(zd))
+        await close_panel(zd)
+
+        # a one line field with nothing selected: the whole value
+        await zd.click("#subject")
+        await zd.keyboard.type("Re: SSN 412-67-9034 for the rollover")
+        await command_to(zd, "mask-field")
+        await masked(zd)
+        subj = await zd.evaluate("document.getElementById('subject').value")
+        check("any field hotkey masks a one line field", "[SSN_" in subj and "412-67-9034" not in subj and subj.startswith("Re: ") and subj.endswith(" for the rollover"), subj)
+        check("the page sees the one line field change", await zd.evaluate("window.__subject") == subj)
+        await close_panel(zd)
+
+        # an email type field
+        await zd.click("#email")
+        await zd.keyboard.type("robert@hendricksfamily.com")
+        await command_to(zd, "mask-field")
+        await masked(zd)
+        em = await zd.evaluate("document.getElementById('email').value")
+        check("any field hotkey masks an email type field", "hendricksfamily" not in em and "[EMAIL_" in em, em)
+        await close_panel(zd)
+
+        # a rich editor: the selected sentence only
+        await zd.click("#reply")
+        await zd.keyboard.type("Keep this. Call 239-555-0148 now. Keep that.")
+        await zd.evaluate("(() => { const r = document.getElementById('reply'); const n = r.firstChild; const a = n.data.indexOf('Call'); const b = n.data.indexOf(' Keep that.'); r.focus(); const s = getSelection(); s.setBaseAndExtent(n, a, n, b); })()")
+        await command_to(zd, "mask-field")
+        await masked(zd)
+        rich = await zd.inner_text("#reply")
+        check("any field hotkey masks only the selected sentence in a rich editor", "Keep this." in rich and "Keep that." in rich and "[PHONE_" in rich and "555-0148" not in rich, rich)
+        await close_panel(zd)
+
+        # no field focused: nothing is guessed
+        await zd.evaluate("document.activeElement && document.activeElement.blur()")
+        before_note = await zd.evaluate("document.getElementById('note').value")
+        await command_to(zd, "mask-field")
+        await zd.wait_for_selector(card_h4("Nothing was changed"), timeout=20000)
+        check("with no field focused the hotkey changes nothing and says so", "not in a text field" in await panel_text(zd) and await zd.evaluate("document.getElementById('note').value") == before_note, await panel_text(zd))
+        await close_panel(zd)
+
+        for host_url, name in (("https://www.kimi.com/", "Kimi"), ("https://chat.qwen.ai/", "Qwen")):
+            pg = await ctx.new_page()
+            await pg.goto(host_url)
+            try:
+                await pg.wait_for_selector("[data-controlwright-redact]", state="attached", timeout=20000)
+                ok = True
+            except Exception:
+                ok = False
+            check(f"{name} is on the site list: the Redact bar appears", ok)
+            if ok:
+                await pg.click("#box")
+                await pg.keyboard.type("Wire for SSN 412-67-9034 please.")
+                await pg.get_by_role("button", name="Mask", exact=True).click()
+                await masked(pg)
+                txt = await pg.evaluate("(document.getElementById('box').value !== undefined) ? document.getElementById('box').value : document.getElementById('box').innerText")
+                check(f"{name} box masked", "[SSN_" in txt and "412-67-9034" not in txt, txt)
+            await pg.close()
+
         # ---- no outside traffic from any page or from the extension
-        outside = [u for u in requests if not u.startswith(("chrome-extension://", "data:", "blob:")) and not any(u.startswith(h) for h in ("https://claude.ai/", "https://chatgpt.com/", "https://gemini.google.com/", "https://www.perplexity.ai/"))]
+        outside = [u for u in requests if not u.startswith(("chrome-extension://", "data:", "blob:")) and not any(u.startswith(h) for h in ("https://claude.ai/", "https://chatgpt.com/", "https://gemini.google.com/", "https://www.perplexity.ai/", "https://acme.zendesk.com/", "https://www.kimi.com/", "https://chat.qwen.ai/"))]
         check("nothing was requested outside the mock pages and the extension", not outside, str(outside))
         csp_errs = [c for c in console if "Content Security Policy" in c or "Refused to" in c]
         check("the strict page policy caused no refusals from the extension", not csp_errs, str(csp_errs))

@@ -149,6 +149,7 @@ async function main(): Promise<void> {
     const cmds = await chrome.commands.getAll();
     for (const c of cmds) {
       if (c.name === 'mask-prompt' && c.shortcut) $('keyMask').textContent = c.shortcut;
+      if (c.name === 'mask-field' && c.shortcut) $('keyField').textContent = c.shortcut;
       if (c.name === 'restore-reply' && c.shortcut) $('keyRestore').textContent = c.shortcut;
     }
   } catch {

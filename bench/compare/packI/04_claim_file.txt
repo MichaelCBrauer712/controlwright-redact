@@ -1,0 +1,10 @@
+AUTO CLAIM FILE
+
+Insured: [[Priyanka Deshmukh|NAME]]    Claim no. [[CLM-2026-0093817|ID]]    Policy [[AUT 5520-3381-72|ID]]
+Date of loss: [[10/29/2026|DATE]]    Reported by phone [[10/30/2026|DATE]]
+Vehicle: 2022 {{Honda}} {{CR-V}}, VIN [[1HGBH41JXMN109186|ID]], plate [[KPL 8841|ID]]
+Driver license: [[D6125-44718-90210|ID]] ({{FL}})
+Other party: [[Walter Okonkwo-Hale|NAME]], phone [[+1 727 555 0184|CONTACT]], carrier {{Progressive}}.
+Adjuster: [[Lorraine Whitcomb|NAME]] direct line [[727-555-0133|CONTACT]].
+Repair estimate {{$7,240.18}} from {{Gulf Coast Collision}}; rental authorized for {{14 days}}.
+Payment to be mailed to [[Priyanka Deshmukh|NAME]], [[2209 Seagrape Court|ADDR]], {{Clearwater}}, FL [[33764|ADDR]].

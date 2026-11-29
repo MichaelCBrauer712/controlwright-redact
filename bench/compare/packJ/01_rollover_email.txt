@@ -1,0 +1,17 @@
+Subject: Rollover paperwork for the Lindqvist IRA
+
+Hi [[Marguerite|NAME]],
+
+Thanks for sending the signed forms. I am still missing one thing from [[Anders Lindqvist|NAME]]: the {{Fidelity}} distribution request needs his date of birth and a wet signature. His birthday is [[September 14, 1957|DATE]], so he is already past 70 and a half and the first required distribution applies this year.
+
+Here is what I have on file:
+- Traditional IRA at {{Fidelity}}, account [[Z39-884102|ACCT]]
+- Receiving custodian {{Schwab}}, new rollover IRA, account [[4471 9026|ACCT]]
+- Anders SSN [[571-62-3380|SSN]], mailing address [[2290 Harbor View Terrace|ADDR]], {{Sarasota}}, FL [[34236|ADDR]]
+- Best number for questions: [[941-555-0172|CONTACT]], or his personal email [[a.lindqvist1957@example.net|CONTACT]]
+
+Please do not send the transfer packet to the old {{PO Box 311}}. Use the street address above.
+
+Thanks,
+{{Dana Whitfield, CFP}}
+{{Harborline Advisory Group}}

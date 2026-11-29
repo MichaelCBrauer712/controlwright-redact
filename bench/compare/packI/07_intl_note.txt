@@ -1,0 +1,6 @@
+Client meeting memo: [[Sebastián Moreno Ruiz|NAME|sebastián,moreno,ruiz]] and his wife [[Lucía|NAME]]
+
+They relocated from {{Madrid}}. Sebastián's Spanish tax ID (NIF) is [[X-3381776-K|ID]] and his passport is [[PAA 226418|ID]]. Spanish IBAN for the sale proceeds: [[ES91 2100 0418 4502 0005 1332|ACCT]].
+Lucía's email is [[lucia.moreno@correo-example.example|CONTACT]] and her mobile is [[+34 612 345 678|CONTACT]].
+New address: [[Calle Alcalá 112|ADDR]], {{Madrid}} [[28009|ADDR]] until {{March}}, then [[4410 Pelican Bay Blvd|ADDR]], {{Naples}} FL [[34108|ADDR]].
+BTC wallet for the side holding: [[1BoatSLRHtKNngkdXEeobR76b53LETtpyT|CRYPTO]] (do not email this).

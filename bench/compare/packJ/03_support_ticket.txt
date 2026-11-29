@@ -1,0 +1,8 @@
+Ticket {{#88214}} opened via chat
+Customer: [[Ravindra Pillai|NAME]] <[[rpillai.home@example.org|CONTACT]]>
+Order [[ORD-2026-771903|ID]] shipped to [[1507 Whitcomb Street|ADDR]], {{Tampa}}, FL [[33606|ADDR]]
+Card on file ends {{4417}} (visa). Customer says the card number he typed was [[4929 1180 3345 7061|ACCT]] and wants us to update it.
+Customer IP in the log: [[73.162.44.201|NET]]. Phone he gave: [[+1 813 555 0194|CONTACT]].
+
+Agent note: verified identity with last four of SSN, [[0382|SSN]]. Refund of {{$212.40}} approved by {{Support Tier 2}}.
+Reminder: our public support line is {{1-800-555-0100}} and our help site is {{support.example-shop.com}}.

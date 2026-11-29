@@ -246,9 +246,14 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     `(?<![\\w])(\\d{1,6})\\s+((?:(?:[NSEW]\\.?|North|South|East|West|N\\.?E\\.?|N\\.?W\\.?|S\\.?E\\.?|S\\.?W\\.?)\\s+)?(?:[\\p{L}0-9.'\\u2019-]+\\s+){1,4}?)${STREET_SUFFIX}\\b\\.?(?:,?\\s*(?:Apt|Unit|Suite|Ste|#)\\.?\\s*[\\w-]+)?`,
     'giu',
   );
-  for (const m of text.matchAll(streetRe)) {
+  // A number earlier on the line can open a match that fails the word check ("ORD-2026-771903 shipped to 1507 Whitcomb Street"), so a failed match
+  // moves on by one character instead of swallowing the real address that starts further along.
+  for (let m = streetRe.exec(text); m; m = streetRe.exec(text)) {
     const words = m[2].trim().split(/\s+/);
-    if (!words.every(wordOk)) continue;
+    if (!words.every(wordOk)) {
+      streetRe.lastIndex = m.index + 1;
+      continue;
+    }
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.85, 'Street address', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
   }
   for (const m of text.matchAll(/\bP\.?\s?O\.?\s?Box\s+\d+\b/gi)) {

@@ -1,0 +1,10 @@
+2025 TAX ORGANIZER, prepared by {{Calloway & Reid CPAs}}
+
+Taxpayer: [[Frederick Osei|NAME]]   SSN: [[290-88-1457|SSN]]   DOB: [[06/02/1969|DOB]]
+Spouse: [[Abena Osei|NAME]]   SSN: [[290-91-6643|SSN]]   DOB: [[11/27/1971|DOB]]
+Address: [[67 Kingfisher Way|ADDR]], {{Marco Island}}, FL [[34145|ADDR]]
+Dependent: [[Kwame Osei|NAME]], SSN [[290-12-5509|SSN]], full time student.
+Refund direct deposit: routing [[267084131|ACCT]], account [[7745 6619 02|ACCT]].
+Frederick's {{S corp}}, Osei Marine Services, EIN [[84-3319027|ID]]. IRS PIN for e-file: [[41982|SECRET]].
+
+Please bring: 1099-DIV from {{Schwab}}, K-1 from {{the partnership}}, and the property tax bill for {{Collier County}}.

@@ -1,0 +1,8 @@
+Weekly desk note
+
+{{Fidelity}}, {{Vanguard}}, {{Schwab}} and {{BlackRock}} all reported flows this week. {{Morningstar}} rated the {{Total Stock Market Index Fund}} four stars. The {{Fed}} cut {{25 bps}}; the {{10-year}} yielded {{4.21%}}.
+
+Key dates: {{FOMC}} {{Dec 9}}, tax loss harvesting deadline {{Dec 31}}, RMD deadline {{April 1}}. Form {{1099-B}} goes out by {{Feb 15}}.
+
+Reference numbers that are NOT personal: order {{#88214}}, invoice {{INV-2026-1187}}, case study {{CS-440}}, ISIN {{US0378331005}}, ticker {{AAPL}}, firm phone {{1-800-523-4448}}, support at {{support@vendor.example}}.
+Server maintenance window {{02:00 to 04:00}} on {{192.0.2.44}} (documentation range). Windows build {{26100.2314}}.

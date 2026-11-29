@@ -10,7 +10,7 @@ import type { ColumnRule, CustomPattern, DetectContext, Detector, EntityType, Sp
  * general rules, never replace them, and several can be on at once.
  */
 
-export type ProfileId = 'advisor' | 'cpa' | 'insurance' | 'legal' | 'healthcare';
+export type ProfileId = 'advisor' | 'cpa' | 'insurance' | 'legal' | 'healthcare' | 'brokerdealer' | 'devops' | 'mortgage' | 'hr' | 'crm';
 
 export interface Profile {
   id: ProfileId;
@@ -60,6 +60,8 @@ const IDENTITY: CustomPattern[] = [
   rule("Driver's license number", String.raw`driver['’]?s?[ \t]+licen[sc]e|operator['’]?s?[ \t]+licen[sc]e|dl|d\.l\.`, 'LICENSE', 0.9, VALUE, true),
   rule('License or ID card number', String.raw`licen[sc]e|id[ \t]+card`, 'LICENSE', 0.88),
   rule('Passport number', 'passport', 'PASSPORT', 0.9, VALUE, true),
+  // "Driver's license for Hollis is D6125-44718-90210": a person's name sits between the label and the number.
+  { name: "Driver's license number after a name", regex: String.raw`(?<=\bdriver['’]?s?[ \t]+licen[sc]e[ \t]+for[ \t]+[\p{L}.'’ -]{1,40}?[ \t]+(?:is|was)[ \t]+)${VALUE}`, flags: 'giu', type: 'LICENSE', confidence: 0.88 },
 ];
 
 const NAME_WORD = String.raw`\p{Lu}[\p{L}'’-]+`;
@@ -265,8 +267,162 @@ const HEALTHCARE: Profile = {
   detectors: [vinDetector],
 };
 
-export const PROFILES: Record<ProfileId, Profile> = { advisor: ADVISOR, cpa: CPA, insurance: INSURANCE, legal: LEGAL, healthcare: HEALTHCARE };
-export const PROFILE_IDS: ProfileId[] = ['advisor', 'cpa', 'insurance', 'legal', 'healthcare'];
+// A broker dealer sees customers through order tickets, transfers, wires and complaints more than through policies and plans.
+const BROKERDEALER: Profile = {
+  id: 'brokerdealer',
+  name: 'Broker dealers',
+  summary: 'Broker dealers, registered representatives, clearing and compliance staff.',
+  covers: ['Customer, account holder and CIP numbers', 'Order, trade and confirmation numbers', 'ACAT, wire and ACH reference numbers', 'Complaint, arbitration and AML case numbers', 'CRD, NFA and representative numbers', "Driver's license and passport numbers from account opening", 'Clearing firms, exchanges, regulators and platforms that must stay readable'],
+  patterns: [
+    rule('Customer or CIP number', 'customer|cust|cif|cip|account[ \\t]+holder', 'CLIENTID', 0.85),
+    rule('Order, trade or confirmation number', 'order|trade|confirmation|confirm|execution|exec|ticket', 'CLIENTID', 0.82),
+    rule('ACAT number', 'acat|acat[ \\t]+transfer|acat[ \\t]+id', 'ACCOUNT', 0.88, VALUE, true),
+    rule('Wire, ACH or transfer reference', 'transfer|wire|ach|trace', 'ACCOUNT', 0.85),
+    rule('Wire or ACH reference label', 'wire[ \\t]+ref(?:erence)?|fed[ \\t]+ref(?:erence)?|ach[ \\t]+trace|trace[ \\t]+(?:no|number|id)|imad|omad', 'ACCOUNT', 0.88, VALUE, true),
+    rule('Complaint, arbitration or AML case number', 'complaint|arbitration|arb|adr|finra[ \\t]+case|aml[ \\t]+(?:case|alert)|sar|alert', 'CASE', 0.85, CASE_VALUE),
+    // "AML flagged alert AML-2026-1187": an alert or complaint id that mixes letters and digits needs no "no." or colon.
+    { name: 'Alert or complaint id with letters and digits', regex: after('alert|complaint', true) + String.raw`(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9-]{3,23}(?<=[A-Z0-9])(?![A-Za-z0-9-])`, flags: 'gi', type: 'CASE', confidence: 0.84 },
+    rule('CRD or NFA number', 'crd|individual[ \\t]+crd|nfa|nfa[ \\t]+id', 'LICENSE', 0.85, VALUE, true),
+    rule('Representative code', 'rep[ \\t]+code|rep[ \\t]+id|rr[ \\t]+code|rr[ \\t]+id|registered[ \\t]+rep(?:resentative)?[ \\t]+(?:code|id)', 'LICENSE', 0.85, VALUE, true),
+    rule('Representative number', 'rep|rr', 'LICENSE', 0.8),
+    ...IDENTITY,
+  ],
+  allow: [
+    'finra', 'sec', 'sipc', 'msrb', 'nfa', 'cftc', 'occ', 'cboe', 'nyse', 'nasdaq', 'dtcc', 'nscc', 'ice', 'cme group', 'brokercheck', 'reg bi', 'regulation best interest', 'form crs', 'form u4', 'form u5',
+    'pershing', 'bny mellon pershing', 'apex clearing', 'fidelity clearing', 'national financial services', 'schwab', 'interactive brokers', 'lpl financial', 'raymond james', 'edward jones',
+    'morgan stanley', 'merrill lynch', 'merrill', 'wells fargo advisors', 'stifel', 'ameriprise', 'rbc capital markets', 'jefferies', 'oppenheimer', 'baird', 'janney', 'cetera', 'commonwealth financial',
+    'osaic', 'kestra', 'ameritas', 'northwestern mutual', 'tradeweb', 'marketaxess', 'broadridge', 'bloomberg', 'refinitiv', 'factset', 'charles river', 'orion', 'smarsh', 'global relay', 'docusign',
+    'american funds', 'vanguard', 'blackrock', 'fidelity', 'franklin templeton', 'pimco', 'invesco', 'jpmorgan', 'goldman sachs', 'citigroup',
+  ],
+  columns: [
+    { re: String.raw`\b(?:customer|cust|cif|cip)\s*(?:(?:id|no|number|num|code)\b|#)`, type: 'CLIENTID', why: 'Customer number column' },
+    { re: String.raw`\b(?:order|trade|confirmation|confirm|execution|ticket)\s*(?:(?:id|no|number|num)\b|#)`, type: 'CLIENTID', why: 'Order or trade number column' },
+    { re: String.raw`\b(?:acat|wire|ach|transfer)\s*(?:(?:id|no|number|num|ref|reference)\b|#)|\bimad\b|\bomad\b`, type: 'ACCOUNT', why: 'Transfer reference column' },
+    { re: String.raw`\b(?:complaint|arbitration|sar|aml)\s*(?:(?:id|no|number|num|case)\b|#)`, type: 'CASE', why: 'Complaint or AML case column' },
+    { re: String.raw`\bcrd\b|\bnfa\s*(?:id|no|number)\b|\b(?:rep|rr)\s*(?:(?:id|no|number|num|code)\b|#)`, type: 'LICENSE', why: 'Registration or rep number column' },
+    { re: String.raw`\b(?:customer|account holder|joint tenant|beneficial owner|trusted contact|authorized (?:signer|trader))\s*name\b|\bregistered rep(?:resentative)?\b`, type: 'NAME', why: 'Customer or rep name column' },
+    { re: String.raw`\bpassport\b`, type: 'PASSPORT', why: 'Passport column' },
+  ],
+  nameLabels: ['customer', 'customers', 'account holder', 'joint tenant', 'joint account holder', 'beneficial owner', 'trusted contact', 'authorized signer', 'authorized trader', 'registered rep', 'registered representative', 'rep', 'rr', 'complainant', 'principal', 'control person', 'beneficiary', 'tod beneficiary', 'power of attorney', 'poa', 'guardian', 'spouse', 'client'],
+};
+
+const GUID = String.raw`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-z-])`;
+// A user name after its label. Plain system names are not people.
+const USER_VALUE = String.raw`(?!(?:admin|administrator|root|guest|user|users|test|system|service|default|anonymous|none|null|unknown|nobody|daemon|sa|postgres|ubuntu|ec2-user|azureuser|localhost|n/a)(?![\p{L}\p{N}._-]))[a-z][a-z0-9._-]{2,31}(?<=[a-z0-9])(?![\p{L}\p{N}_-])`;
+
+// DevOps and security teams paste logs, configs and tickets. What identifies a person or a tenant there is not a name but an account, a user, a machine or a key fingerprint.
+const DEVOPS: Profile = {
+  id: 'devops',
+  name: 'DevOps and security teams',
+  summary: 'Engineers, SOC analysts and IT staff who paste logs, configs and tickets into AI.',
+  covers: ['Cloud account IDs and ARNs', 'Tenant, subscription and directory IDs', 'User names after "user", "login" or "account name"', 'MAC addresses', 'SSH and certificate fingerprints', 'Tools, vendors and standards that must stay readable'],
+  patterns: [
+    rule('Cloud account ID', 'aws[ \\t]+account|aws[ \\t]+acct|account[ \\t]+id|owner[ \\t]+id|payer[ \\t]+account|member[ \\t]+account', 'ACCOUNT', 0.9, String.raw`\d{12}(?![\d-])`, true),
+    { name: 'Account ID inside an ARN', regex: String.raw`(?<=\barn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9-]*:)\d{12}(?!\d)`, flags: 'g', type: 'ACCOUNT', confidence: 0.92 },
+    rule('Tenant, subscription or directory ID', 'tenant|subscription|directory|client|object|principal|app(?:lication)?', 'ACCOUNT', 0.88, GUID),
+    { name: 'User name after a label', regex: after(String.raw`user(?:[ \t]*name)?|login|logon|account[ \t]+name|sam(?:account)?name|upn|actor|principal`, true) + USER_VALUE, flags: 'giu', type: 'CUSTOM', confidence: 0.8 },
+    { name: 'MAC address', regex: String.raw`(?<![0-9A-Fa-f:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])`, type: 'IP', confidence: 0.85 },
+    { name: 'SSH or certificate fingerprint', regex: String.raw`(?<![A-Za-z0-9+/])SHA256:[A-Za-z0-9+/]{43}(?![A-Za-z0-9+/=])|(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){15,31}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])`, type: 'SECRET', confidence: 0.86 },
+  ],
+  allow: [
+    'amazon web services', 'aws', 'microsoft azure', 'azure', 'google cloud', 'gcp', 'cloudflare', 'akamai', 'fastly', 'okta', 'auth0', 'ping identity', 'crowdstrike', 'sentinelone', 'palo alto', 'palo alto networks',
+    'cisco', 'fortinet', 'fortigate', 'juniper', 'zscaler', 'splunk', 'datadog', 'elastic', 'new relic', 'grafana', 'prometheus', 'pagerduty', 'opsgenie', 'servicenow', 'jira', 'confluence', 'github', 'gitlab', 'bitbucket',
+    'jenkins', 'terraform', 'hashicorp', 'ansible', 'kubernetes', 'docker', 'nginx', 'apache', 'redis', 'postgres', 'mysql', 'mongodb', 'qualys', 'tenable', 'nessus', 'rapid7', 'wiz', 'snyk', 'sentinel', 'defender',
+    'mitre att&ck', 'mitre', 'nist', 'cis benchmarks', 'owasp', 'soc 2', 'iso 27001', 'pci dss', 'fedramp', 'cisa', 'us-cert', 'microsoft', 'google', 'apple', 'red hat', 'ubuntu', 'debian', 'windows server', 'active directory',
+  ],
+  columns: [
+    { re: String.raw`\b(?:aws\s*)?account\s*(?:id|number)\b|\bowner\s*id\b|\btenant\s*id\b|\bsubscription\s*id\b|\bdirectory\s*id\b|\barn\b`, type: 'ACCOUNT', why: 'Cloud account or tenant column' },
+    { re: String.raw`\b(?:user|username|user\s*name|login|actor|principal|sam\s*account\s*name|upn)\b`, type: 'CUSTOM', why: 'User name column' },
+    { re: String.raw`\b(?:src|source|dst|dest|destination|client|server|remote|local)?\s*(?:ip|ip\s*address)\b|\bmac(?:\s*address)?\b`, type: 'IP', why: 'IP or MAC address column' },
+    { re: String.raw`\b(?:hostname|host\s*name|fqdn|computer\s*name|device\s*name)\b`, type: 'URL', why: 'Host name column' },
+  ],
+  nameLabels: ['user', 'owner', 'requester', 'requestor', 'assignee', 'reporter', 'analyst', 'on-call', 'oncall', 'responder', 'approver', 'engineer', 'admin', 'author', 'committer', 'contact', 'employee', 'manager'],
+};
+
+const DATE_VALUE = String.raw`(?:\d{1,2}[/-]\d{1,2}[/-](?:19|20)?\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?[ \t]+\d{1,2}(?:st|nd|rd|th)?,?[ \t]+(?:19|20)\d{2})(?![\d/])`;
+
+const MORTGAGE: Profile = {
+  id: 'mortgage',
+  name: 'Mortgage and lending',
+  summary: 'Loan officers, processors, underwriters, servicers and title and escrow staff.',
+  covers: ['Loan, application, escrow and title order numbers', 'MERS MIN numbers', 'NMLS and license numbers', 'Borrower, co-borrower, guarantor, buyer and seller names', "Driver's license and passport numbers from the application", 'Agencies, investors, bureaus and lenders that must stay readable'],
+  patterns: [
+    rule('Loan or application number', 'loan|application|app|file|case|fha[ \\t]+case|va[ \\t]+loan|usda', 'CLIENTID', 0.88),
+    { name: 'MERS MIN', regex: String.raw`(?<![\d-])\d{7}-\d{10}-\d(?![\d-])`, type: 'CLIENTID', confidence: 0.9 },
+    rule('Escrow, title or order number', 'escrow|title|closing|order', 'CLIENTID', 0.85),
+    rule('NMLS or license number', 'nmls|nmls[ \\t]+id|mlo|license', 'LICENSE', 0.85, VALUE, true),
+    ...IDENTITY,
+  ],
+  allow: [
+    'fannie mae', 'freddie mac', 'ginnie mae', 'fha', 'va', 'usda', 'hud', 'cfpb', 'mers', 'nmls', 'fico', 'experian', 'equifax', 'transunion', 'corelogic', 'black knight', 'encompass', 'ellie mae', 'blend', 'calyx',
+    'mortgage cadence', 'docusign', 'zillow', 'rocket mortgage', 'quicken loans', 'loandepot', 'pennymac', 'mr. cooper', 'lendingtree', 'wells fargo home mortgage', 'bank of america', 'chase', 'us bank', 'truist',
+    'uniform residential loan application', 'closing disclosure', 'loan estimate', 'truth in lending', 'respa', 'trid', 'hmda', 'first american title', 'fidelity national title', 'stewart title', 'old republic title',
+  ],
+  columns: [
+    { re: String.raw`\b(?:loan|application|escrow|title|file)\s*(?:(?:id|no|number|num)\b|#)|\bmin\b`, type: 'CLIENTID', why: 'Loan or file number column' },
+    { re: String.raw`\bnmls\b`, type: 'LICENSE', why: 'NMLS column' },
+    { re: String.raw`\b(?:borrower|co-?borrower|applicant|co-?applicant|guarantor|buyer|seller|mortgagor)(?:\s*name)?\b`, type: 'NAME', why: 'Borrower or party name column' },
+    { re: String.raw`\bpassport\b`, type: 'PASSPORT', why: 'Passport column' },
+  ],
+  nameLabels: ['borrower', 'borrowers', 'co-borrower', 'coborrower', 'applicant', 'co-applicant', 'guarantor', 'cosigner', 'co-signer', 'buyer', 'seller', 'mortgagor', 'grantor', 'trustor', 'spouse', 'non-borrowing spouse', 'power of attorney', 'poa', 'loan officer', 'processor', 'underwriter', 'closer', 'notary', 'escrow officer'],
+};
+
+const HR: Profile = {
+  id: 'hr',
+  name: 'Human resources and payroll',
+  summary: 'HR teams, recruiters, payroll and benefits staff.',
+  covers: ['Employee, badge and payroll numbers', 'Hire, termination, start and leave dates', 'Benefit plan, member and group IDs', 'Grievance, investigation and charge numbers', 'Employee, candidate, supervisor, witness and dependent names', 'Payroll, benefits and recruiting systems that must stay readable'],
+  patterns: [
+    rule('Employee, badge or payroll number', 'employee|emp|staff|badge|worker|personnel|payroll|associate|associate[ \\t]+id', 'CLIENTID', 0.86),
+    rule('Employee ID (spoken label)', 'employee[ \\t]+id|emp[ \\t]+id|badge|payroll[ \\t]+id|worker[ \\t]+id', 'CLIENTID', 0.88, VALUE, true),
+    rule('Benefit plan, member or group ID', 'member|enrollee|plan|group|participant|401k|insurance', 'MEMBER', 0.85),
+    // "group GRP-44120": a benefit id that starts with letters and holds a digit needs no "no." or colon.
+    { name: 'Benefit id with letters and digits', regex: after('group|member|enrollee|plan', true) + String.raw`(?=[A-Z0-9-]*\d)[A-Z]{1,5}-?\d[A-Z0-9-]{2,22}(?<=[A-Z0-9])(?![A-Za-z0-9-])`, flags: 'gi', type: 'MEMBER', confidence: 0.84 },
+    rule('Grievance, investigation or charge number', 'grievance|investigation|complaint|eeoc[ \\t]+charge|charge|workers[ \\t]+comp|wc[ \\t]+claim|claim', 'CASE', 0.85, CASE_VALUE),
+    { name: 'Employment date after its label', regex: after(String.raw`hire[ \t]+date|date[ \t]+of[ \t]+hire|hired|start[ \t]+date|started|termination[ \t]+date|terminated|separation[ \t]+date|separated|last[ \t]+day|leave[ \t]+(?:start|end)|return[ \t]+date|anniversary|promoted|rehired`, true) + DATE_VALUE, flags: 'gi', type: 'DATE', confidence: 0.86 },
+    ...IDENTITY,
+  ],
+  allow: [
+    'adp', 'paychex', 'gusto', 'workday', 'bamboohr', 'rippling', 'trinet', 'justworks', 'zenefits', 'paycom', 'paylocity', 'ukg', 'kronos', 'namely', 'greenhouse', 'lever', 'indeed', 'linkedin', 'glassdoor',
+    'eeoc', 'department of labor', 'dol', 'osha', 'nlrb', 'flsa', 'fmla', 'ada', 'cobra', 'erisa', 'shrm', 'human resources', 'blue cross', 'aetna', 'cigna', 'unitedhealthcare', 'fidelity', 'vanguard', 'empower',
+  ],
+  columns: [
+    { re: String.raw`\b(?:employee|emp|staff|badge|worker|payroll|personnel)\s*(?:(?:id|no|number|num|code)\b|#)`, type: 'CLIENTID', why: 'Employee number column' },
+    { re: String.raw`\b(?:member|enrollee|plan|group)\s*(?:(?:id|no|number|num)\b|#)`, type: 'MEMBER', why: 'Benefit ID column' },
+    { re: String.raw`\b(?:hire|hired|start|termination|term|separation|leave|return|rehire)\s*date\b|\bdate\s*of\s*(?:hire|termination|separation)\b`, type: 'DATE', why: 'Employment date column' },
+    { re: String.raw`\b(?:employee|candidate|applicant|supervisor|manager|dependent|spouse|beneficiary|emergency contact)\s*name\b`, type: 'NAME', why: 'Employee or candidate name column' },
+    { re: String.raw`\bpassport\b`, type: 'PASSPORT', why: 'Passport column' },
+  ],
+  nameLabels: ['employee', 'employees', 'candidate', 'applicant', 'new hire', 'supervisor', 'manager', 'reports to', 'reporting to', 'complainant', 'respondent', 'witness', 'dependent', 'spouse', 'beneficiary', 'emergency contact', 'reference', 'recruiter', 'hiring manager', 'terminated'],
+};
+
+const CRM: Profile = {
+  id: 'crm',
+  name: 'Sales and CRM',
+  summary: 'Sales teams, account managers and customer success staff.',
+  covers: ['Salesforce and HubSpot record IDs', 'Lead, contact, deal, opportunity and account IDs', 'Quote, proposal, purchase order and invoice numbers', 'Personal LinkedIn profile links', 'Contact, prospect, buyer and champion names', 'CRM, sales and meeting tools that must stay readable'],
+  patterns: [
+    { name: 'Salesforce record ID', regex: String.raw`(?<![A-Za-z0-9])(?:001|003|006|00Q|005|500|0HO|a0[0-9A-Za-z])(?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?(?![A-Za-z0-9])`, type: 'CLIENTID', confidence: 0.86 },
+    rule('CRM record ID', 'contact|lead|deal|opportunity|opp|company|account|record|prospect|customer|crm', 'CLIENTID', 0.82),
+    rule('Quote, order or invoice number', 'quote|proposal|order|po|purchase[ \\t]+order|invoice|contract|sow', 'CLIENTID', 0.8),
+    { name: 'Personal LinkedIn profile link', regex: String.raw`\b(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/in/[A-Za-z0-9_%-]{3,100}/?`, flags: 'gi', type: 'URL', confidence: 0.9 },
+    ...IDENTITY,
+  ],
+  allow: [
+    'salesforce', 'hubspot', 'outreach', 'salesloft', 'gong', 'zoominfo', 'apollo', 'linkedin', 'sales navigator', 'docusign', 'pandadoc', 'zoom', 'slack', 'microsoft teams', 'calendly', 'dynamics 365',
+    'pipedrive', 'zendesk', 'intercom', 'stripe', 'quickbooks', 'closed won', 'closed lost', 'google meet', 'chorus', 'clari', 'drift', 'marketo', 'pardot', 'mailchimp',
+  ],
+  columns: [
+    { re: String.raw`\b(?:lead|contact|deal|opportunity|opp|account|company|record|prospect)\s*(?:(?:id|no|number|num)\b|#)`, type: 'CLIENTID', why: 'CRM record ID column' },
+    { re: String.raw`\b(?:quote|proposal|order|po|invoice|contract)\s*(?:(?:id|no|number|num)\b|#)`, type: 'CLIENTID', why: 'Quote or order number column' },
+    { re: String.raw`\b(?:contact|lead|prospect|buyer|champion|decision maker|primary contact)(?:\s*name)?\b|\bfull\s*name\b`, type: 'NAME', why: 'Contact name column' },
+    { re: String.raw`\blinkedin\b`, type: 'URL', why: 'LinkedIn link column' },
+  ],
+  nameLabels: ['contact', 'primary contact', 'lead', 'prospect', 'decision maker', 'champion', 'buyer', 'economic buyer', 'signer', 'customer', 'account owner', 'owner', 'rep', 'ae', 'sdr', 'bdr', 'referred by', 'attendees'],
+};
+
+export const PROFILES: Record<ProfileId, Profile> = { advisor: ADVISOR, cpa: CPA, insurance: INSURANCE, legal: LEGAL, healthcare: HEALTHCARE, brokerdealer: BROKERDEALER, devops: DEVOPS, mortgage: MORTGAGE, hr: HR, crm: CRM };
+export const PROFILE_IDS: ProfileId[] = ['advisor', 'cpa', 'insurance', 'legal', 'healthcare', 'brokerdealer', 'devops', 'mortgage', 'hr', 'crm'];
 
 export function isProfileId(x: string): x is ProfileId {
   return Object.prototype.hasOwnProperty.call(PROFILES, x);

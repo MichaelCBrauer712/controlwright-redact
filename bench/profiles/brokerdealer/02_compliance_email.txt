@@ -1,0 +1,9 @@
+Subject: Wire exception for review
+
+Hi [[Tomas]],
+
+The wire reference [[FD20261104-77]] left account [[7741-902218]] for [[Priya Raman]] at {{Apex Clearing}}. His {{CRD}} number does not apply, he is a customer, but the rep on the ticket is [[Priscilla Nunez]], CRD [[5128843]].
+AML flagged alert [[AML-2026-1187]]. Passport [[PAA226418]] was on file from account opening and the driver's license number is [[D6125-44718-90210]].
+Per {{Reg BI}} we need the {{Form CRS}} delivery record before {{Friday}}.
+
+[[Joan Mercer]] in compliance

@@ -1,0 +1,6 @@
+Loan officer note, file {{LO-2026-Q4}}
+
+Borrowers: [[Hollis Aberdeen|NAME]] and [[Priscilla Aberdeen|NAME]]. Loan number [[0087-554120-3|ID]]. Subject property [[925 Magnolia Ridge Drive|ADDR]], {{Charleston}}, SC [[29412|ADDR]].
+Primary borrower SSN [[612-04-7731|SSN]], co-borrower SSN [[612-09-2258|SSN]]. Both were born in [[1974|DATE]] and [[1976|DATE]].
+Employer for Hollis is {{Medtronic}}, verified with [[Greta Solheim|NAME]] in payroll at [[843-555-0129|CONTACT]].
+Appraisal came back at {{$612,000}}; rate lock expires {{December 19}}. Underwriting asked for two months of statements from account [[8821 0043 9917|ACCT]].

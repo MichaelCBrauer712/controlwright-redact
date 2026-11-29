@@ -1,0 +1,9 @@
+ESTATE PLANNING SUMMARY (confidential)
+
+Grantor: [[KOWALCZYK, HENRYK J|NAME|kowalczyk,henryk]], born [[March 3rd, 1951|DATE]], SSN [[214 33 8870|SPACED]]
+Successor trustee: his niece [[Magdalena Zielinska|NAME]], reachable at [[mzielinska@poczta-example.example|CONTACT]]
+Trust name: {{Kowalczyk Family Revocable Trust}} dated {{June 2019}}. Trust EIN [[47-2918364|ID]].
+
+Assets titled in the trust: the house at [[77 Orchard Lane|ADDR]], {{Naperville}}, IL [[60540|ADDR]]; {{Vanguard}} brokerage ending [[6602|ACCT]]; a {{Schwab}} IRA, number [[7215 9908 3342|ACCT]]; and a safe deposit box [[#1187|ID]] at {{Chase}}.
+Beneficiaries per stirpes: [[Tomasz Kowalczyk|NAME]] (son, DOB [[08/14/1979|DATE]]) and [[Ewa Kowalczyk-Brandt|NAME]] (daughter).
+The attorney, {{Hollis & Marrow LLP}}, will hold the originals. Call [[Gregory Marrow|NAME]], Esq. at {{1-312-555-0100}}.

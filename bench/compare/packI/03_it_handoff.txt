@@ -1,0 +1,9 @@
+IT handoff notes, {{Nov 24}}
+
+VPN is on {{Cisco AnyConnect}} 5.1. The jump host is [[10.40.8.12|NET]] and the file server is [[nas01.hq.example-advisors.local|NET]]. Do not publish either.
+
+Service login for the reporting job: username [[svc_reports|SECRET]], password [[Bl3u-Heron-2291!|SECRET]]. It also needs the connection string [[postgres://reporter:Qv9mTz41xK@db-prod.hq.example-advisors.local:5432/reports|SECRET]].
+Wi-Fi at the branch: network {{GuestNet}}, passphrase [[maple fox lantern 4412|SECRET]].
+The admin console is at {{https://admin.vendor-portal.example/login}}; the invite link that worked was [[https://admin.vendor-portal.example/invite?token=7f3a91c2d8e04b55a6|NET]] (expires).
+
+Contacts: [[Bao Tran|NAME]] (branch manager) [[bao.tran@example-advisors.example|CONTACT]], helpdesk {{ext. 4400}}. Ticket {{INC0045821}}.

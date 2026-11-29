@@ -1,0 +1,3 @@
+Ticket {{INC-20461}}: SSO outage for the finance group. Reporter [[Walter Okafor]], login [[wokafor]], contact [[walter.okafor@example-advisors.example]].
+{{Active Directory}} shows the account name [[svc-recon7]] locked at the {{Nov 24}} maintenance window. Owner: [[Dana Whitfield]].
+Cert fingerprint [[AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89]]. {{Terraform}} plan attached. The {{admin}} account was not touched.

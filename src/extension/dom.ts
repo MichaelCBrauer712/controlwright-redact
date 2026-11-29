@@ -25,7 +25,7 @@ const REPLY_SELECTORS = [
 
 export type Editable = HTMLTextAreaElement | HTMLInputElement | HTMLElement;
 
-export const isField = (el: Element): el is HTMLTextAreaElement | HTMLInputElement => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|)$/i.test(el.type));
+export const isField = (el: Element): el is HTMLTextAreaElement | HTMLInputElement => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && /^(text|search|email|tel|url|)$/i.test(el.type));
 
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -58,6 +58,67 @@ export function findPrompt(doc: Document = document, skip?: Element): Editable |
   // Chat boxes sit at the bottom of the page. Prefer the lowest one, then the larger one.
   unique.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom || b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height);
   return unique[0] ?? null;
+}
+
+/** The field the cursor is in, on any page: no guessing, no fallback to another box. Looks through open shadow roots. */
+export function focusedEditable(doc: Document = document, skip?: Element): Editable | null {
+  let active: Element | null = doc.activeElement;
+  while (active && (active as HTMLElement).shadowRoot?.activeElement) active = (active as HTMLElement).shadowRoot!.activeElement;
+  if (!active || active === skip || (skip && skip.contains(active)) || !editable(active)) return null;
+  return rootOfEditable(active);
+}
+
+/** Part of a field the person has selected. Text fields know their offsets. A rich editor only has the live selection. */
+export interface FieldSelection {
+  kind: 'field' | 'rich';
+  text: string;
+  start?: number;
+  end?: number;
+}
+
+/** The selected part of the box, or null when nothing in it is selected. */
+export function readSelection(el: Editable): FieldSelection | null {
+  if (isField(el)) {
+    const a = el.selectionStart;
+    const b = el.selectionEnd;
+    if (typeof a !== 'number' || typeof b !== 'number' || b <= a) return null;
+    const text = el.value.slice(a, b);
+    return text.trim() ? { kind: 'field', text, start: a, end: b } : null;
+  }
+  const sel = el.ownerDocument.defaultView?.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return null;
+  const text = sel.toString();
+  return text.trim() ? { kind: 'rich', text } : null;
+}
+
+/** Puts masked text where the selection was and nowhere else. Returns false when it could not be confirmed. */
+export async function writeSelection(el: Editable, masked: string, part: FieldSelection, saved?: Range | null): Promise<boolean> {
+  const win = el.ownerDocument.defaultView!;
+  el.focus();
+  if (isField(el) && part.kind === 'field' && typeof part.start === 'number' && typeof part.end === 'number') {
+    const next = el.value.slice(0, part.start) + masked + el.value.slice(part.end);
+    const proto = el instanceof HTMLTextAreaElement ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, next);
+    try {
+      el.setSelectionRange(part.start, part.start + masked.length);
+    } catch {
+      /* some field types have no selection */
+    }
+    el.dispatchEvent(new win.Event('input', { bubbles: true }));
+    el.dispatchEvent(new win.Event('change', { bubbles: true }));
+    return el.value === next;
+  }
+  if (saved) {
+    const sel = win.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(saved);
+    await pause(30);
+  }
+  const before = readText(el);
+  el.ownerDocument.execCommand('insertText', false, masked);
+  await pause(60);
+  const after = readText(el);
+  return after !== before && after.includes(masked.split('\n')[0]);
 }
 
 /** A click or focus lands on a child inside a rich editor. Walk up to the element that is the editor itself. */

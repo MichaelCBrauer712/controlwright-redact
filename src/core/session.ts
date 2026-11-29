@@ -11,6 +11,7 @@ import { resolveProfiles } from './profiles.js';
 import { extractPdf, PdfError } from '../pdf/extract.js';
 import { describeLimit, LimitError, UNLIMITED, openState, type LicenseState } from '../license/license.js';
 import { maskXlsx, planXlsx, type SheetPlan, type SheetResult } from './xlsx.js';
+import { buildReceipt, type AuditReceipt, type ReceiptKind } from './receipt.js';
 
 export interface SessionSettings {
   strict: boolean;
@@ -189,6 +190,20 @@ export class Session {
     const text = (await this.ocr.image(data)).trim();
     const res = await this.scrubText(text);
     return { ...res, read: text.length };
+  }
+
+  /** An audit receipt for one run: counts, settings and fingerprints, with no client values in it. See receipt.ts. */
+  async receipt(a: { kind: ReceiptKind; input: string | Uint8Array; output: string | Uint8Array; counts: Partial<Record<EntityType, number>>; appVersion: string; leftovers?: number; maskedByHand?: number; teamRulesFile?: boolean; label?: string; now?: Date }): Promise<AuditReceipt> {
+    const r = this.roster.stats();
+    return buildReceipt({
+      ...a,
+      profiles: this.settings.profiles,
+      strict: this.settings.strict,
+      maskAllDates: this.settings.maskAllDates,
+      nameModel: this.detectors.length > 0,
+      clientListEntries: r.people + r.orgs + r.ids,
+      clientListText: this.rosterText,
+    });
   }
 
   restore(text: string): ReturnType<Vault['restore']> {

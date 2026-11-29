@@ -237,3 +237,30 @@ describe('speed', () => {
     expect(Date.now() - started).toBeLessThan(4000);
   }, 20000);
 });
+
+describe('round 4 formats', () => {
+  const mask = async (t: string) => (await new Session().scrubText(t)).text;
+  it('masks a spoken style passphrase that ends in a number, and leaves ordinary sentences alone', async () => {
+    expect(await mask('Wi-Fi at the branch: network GuestNet, passphrase maple fox lantern 4412.')).toBe('Wi-Fi at the branch: network GuestNet, passphrase [SECRET_1].');
+    expect(await mask('passphrase for the account 2026')).toBe('passphrase for the account 2026');
+    expect(await mask('The passphrase must be changed every 90 days')).toBe('The passphrase must be changed every 90 days');
+  });
+  it('finds a passport written with letters and a space, in capitals only', async () => {
+    expect(await mask('his passport is PAA 226418 and more')).toBe('his passport is [PASSPORT_1] and more');
+    expect(await mask('passport: AB 1234567')).toBe('passport: [PASSPORT_1]');
+    expect(await mask('passport is up 123456')).toBe('passport is up 123456');
+  });
+  it('masks SURNAME, GIVEN I in capitals and keeps a column break out of a label name', async () => {
+    expect(await mask('Grantor: KOWALCZYK, HENRYK J, born March 3rd, 1951')).toBe('Grantor: [NAME_1], born [DOB_1]');
+    expect(await mask('Insured: Priyanka Deshmukh    Claim no. CLM-2026-0093817')).toBe('Insured: [NAME_1]    Claim no. [CLAIM_1]');
+  });
+  it('treats a date after a question about a birth date as a birth date, only when the line before has no date', async () => {
+    expect(await mask('not her DOB\nits 11/06/1958. her husband is 5/22/1955')).toBe('not her DOB\nits [DOB_1]. her husband is [DOB_2]');
+    expect(await mask('DOB: 3/3/1950\nEffective 01/01/1999 for the policy')).toBe('DOB: [DOB_1]\nEffective 01/01/1999 for the policy');
+    expect(await mask('Whats the DOB?\nPolicy started 4/1/2021 ok')).toBe('Whats the DOB?\nPolicy started 4/1/2021 ok');
+  });
+  it('masks a labelled SWIFT or BIC code and nothing else called swift', async () => {
+    expect(await mask('Wire to SWIFT: CHASUS33XXX and BIC DEUTDEFF')).toBe('Wire to SWIFT: [ACCOUNT_1] and BIC [ACCOUNT_2]');
+    expect(await mask('the swift response was quick')).toBe('the swift response was quick');
+  });
+});

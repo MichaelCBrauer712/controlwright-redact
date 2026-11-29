@@ -325,6 +325,15 @@ $('scrubBtn').addEventListener('click', async () => {
   await runText();
 });
 
+/** What the last text run did, kept so an audit receipt can be made from it. Holds no values beyond this tab's memory. */
+let textRun: { input: string; output: string; counts: Partial<Record<EntityType, number>>; leftovers: number; maskedByHand: number } | null = null;
+type ReceiptSource = { kind: 'text' | 'csv' | 'xlsx' | 'docx'; input: string | Uint8Array | ArrayBuffer; output: string | Uint8Array | ArrayBuffer; counts: Partial<Record<EntityType, number>>; leftovers: number; maskedByHand: number };
+async function downloadReceipt(src: ReceiptSource): Promise<void> {
+  const bytes = (d: string | Uint8Array | ArrayBuffer): string | Uint8Array => (d instanceof ArrayBuffer ? new Uint8Array(d) : d);
+  const receipt = await session.receipt({ kind: src.kind, input: bytes(src.input), output: bytes(src.output), counts: src.counts, leftovers: src.leftovers, maskedByHand: src.maskedByHand, teamRulesFile: teamRules !== null, appVersion: __VERSION__ });
+  download(`controlwright-receipt-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`, JSON.stringify(receipt, null, 2) + '\n', 'application/json');
+}
+
 async function runText(): Promise<void> {
   const my = ++runToken;
   const text = input.value;
@@ -341,6 +350,7 @@ async function runText(): Promise<void> {
   $('tableResult').classList.add('hidden');
   $('textResult').classList.remove('hidden');
   ($('output') as HTMLTextAreaElement).value = res.text;
+  textRun = { input: text, output: res.text, counts: res.counts, leftovers: res.leftovers.length, maskedByHand: (overrides.mask ?? []).length };
 
   const review = $('review');
   review.replaceChildren();
@@ -428,6 +438,9 @@ $('maskSelBtn').addEventListener('click', () => {
 });
 
 $('copyBtn').addEventListener('click', () => void copy(($('output') as HTMLTextAreaElement).value, 'status'));
+$('receiptBtn').addEventListener('click', () => {
+  if (textRun) void downloadReceipt({ kind: 'text', ...textRun });
+});
 $('saveTxtBtn').addEventListener('click', () => download('scrubbed.txt', ($('output') as HTMLTextAreaElement).value, 'text/plain'));
 $('clearBtn').addEventListener('click', () => {
   input.value = '';
@@ -578,7 +591,7 @@ async function runFile(): Promise<void> {
     if (fileDoc.kind === 'csv') {
       const r = await session.scrubCsv(fileDoc.text, fileDoc.plan);
       if (my !== runToken) return;
-      out.replaceChildren(summaryChips(r.report.cellsChanged, r.report.counts), ...notes(r.report.notes), previewTable(r.text), downloadRow(`${baseName(fileDoc.name)}.masked.csv`, r.text, 'text/csv'), el('div', { id: 'fileLeft', class: 'leftovers hidden' }));
+      out.replaceChildren(summaryChips(r.report.cellsChanged, r.report.counts), ...notes(r.report.notes), previewTable(r.text), downloadRow(`${baseName(fileDoc.name)}.masked.csv`, r.text, 'text/csv', { kind: 'csv', input: fileDoc.text, output: r.text, counts: r.report.counts, leftovers: r.leftovers.length, maskedByHand: session.manualTerms.length }), el('div', { id: 'fileLeft', class: 'leftovers hidden' }));
       renderLeftovers($('fileLeft'), r.leftovers, (t, type) => {
         session.manualTerms.push({ text: t, type });
         void runFile();
@@ -593,7 +606,7 @@ async function runFile(): Promise<void> {
         el('p', { class: 'muted small', text: 'Author names, document properties and the thumbnail were removed as well. Formatting is kept. Open the file and read it before you share it.' }),
         el('h3', { text: 'Preview of the masked text' }),
         pre,
-        downloadRow(`${baseName(fileDoc.name)}.masked.docx`, r.buffer, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        downloadRow(`${baseName(fileDoc.name)}.masked.docx`, r.buffer, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', { kind: 'docx', input: fileDoc.data, output: r.buffer, counts: r.report.counts, leftovers: r.leftovers.length, maskedByHand: session.manualTerms.length }),
         el('div', { id: 'fileLeft', class: 'leftovers hidden' }),
       );
       renderLeftovers($('fileLeft'), r.leftovers, (t, type) => {
@@ -608,7 +621,9 @@ async function runFile(): Promise<void> {
         kids.push(el('h3', { text: `Sheet: ${sh.name}` }), summaryChips(sh.report.cellsChanged, sh.report.counts), ...notes(sh.report.notes));
       }
       kids.unshift(el('p', { class: 'muted small', text: 'Sheet names, cell notes, headers, footers and document properties were scrubbed as well. Formulas keep their last calculated value.' }));
-      kids.push(downloadRow(`${baseName(fileDoc.name)}.masked.xlsx`, r.buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+      const xlsxCounts: Partial<Record<EntityType, number>> = {};
+      for (const sh of r.sheets) for (const [t, n] of Object.entries(sh.report.counts)) xlsxCounts[t as EntityType] = (xlsxCounts[t as EntityType] ?? 0) + (n ?? 0);
+      kids.push(downloadRow(`${baseName(fileDoc.name)}.masked.xlsx`, r.buffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', { kind: 'xlsx', input: fileDoc.data, output: r.buffer, counts: xlsxCounts, leftovers: 0, maskedByHand: 0 }));
       out.replaceChildren(...kids);
     }
     setStatus('status', 'Done. Download the masked file below.', 'ok');
@@ -624,8 +639,10 @@ function summaryChips(changed: number, counts: Partial<Record<EntityType, number
   return d;
 }
 const notes = (list: string[]): Node[] => list.map((n) => el('p', { class: 'note', text: n }));
-function downloadRow(name: string, data: BlobPart, type: string): HTMLElement {
-  return el('div', { class: 'row gap wrap tools' }, el('button', { class: 'btn primary', type: 'button', onclick: () => download(name, data, type) }, `Download ${name}`));
+function downloadRow(name: string, data: BlobPart, type: string, receipt?: ReceiptSource): HTMLElement {
+  const row = el('div', { class: 'row gap wrap tools' }, el('button', { class: 'btn primary', type: 'button', onclick: () => download(name, data, type) }, `Download ${name}`));
+  if (receipt) row.append(el('button', { class: 'btn secondary', type: 'button', title: 'Counts, settings and fingerprints of this run. It holds no client values.', onclick: () => void downloadReceipt(receipt) }, 'Download audit receipt'));
+  return row;
 }
 function previewTable(csvText: string): HTMLElement {
   const rows = parseCsv(csvText).rows.slice(0, 25);

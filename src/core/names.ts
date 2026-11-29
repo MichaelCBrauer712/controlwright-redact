@@ -7,7 +7,7 @@ const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc', 'thanks', 'thx']
 const NOT_A_PERSON = new Set(['driver', 'insured', 'owner', 'member', 'patient', 'client', 'customer', 'user', 'employee', 'applicant', 'borrower', 'tenant', 'beneficiary', 'account', 'holder', 'trustee', 'executor', 'agent', 'advisor', 'adviser', 'plan', 'policy', 'person', 'spouse', 'minor', 'child', 'parent', 'guardian', 'payee', 'payer', 'claimant', 'passenger', 'resident', 'citizen', 'taxpayer', 'employer', 'company', 'firm', 'business', 'individual', 'participant', 'subscriber', 'dependent', 'prospect', 'household', 'family']);
 const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
 /** Words that follow a profile label without being a person: "Patient ID", "Client No.". */
-const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list']);
+const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list', 'claim', 'policy']);
 const CORP_END = new Set(['llc', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'pllc', 'pc', 'pa', 'na', 'trust']);
 
 function nameLike(t: Token): boolean {
@@ -118,7 +118,11 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     if (taken[i] || taken[i + 1]) continue;
     const a = tokens[i];
     const b = tokens[i + 1];
-    if (!nameLike(a) || a.initial || a.fold.length < 3 || !nameLike(b) || b.initial || !FIRST_NAMES.has(b.fold)) continue;
+    if (!nameLike(a) || a.initial || a.fold.length < 3 || !nameLike(b) || b.initial) continue;
+    // "KOWALCZYK, HENRYK J": a first name the list does not know still counts when a middle initial follows and both words are written alike.
+    const ini = tokens[i + 2];
+    const withInitial = !!ini && ini.initial && !taken[i + 2] && /^[ \t]+$/.test(text.slice(b.end, ini.start)) && a.shape === b.shape && b.fold.length >= 3;
+    if (!FIRST_NAMES.has(b.fold) && !withInitial) continue;
     if (!/^,[ \t]+$/.test(text.slice(a.end, b.start))) continue;
     // "Sharon Kowalski, Amy Perez and Andrew Campbell" is a list of full names, not "Kowalski, Amy".
     const p = tokens[i - 1];
@@ -192,7 +196,8 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     let last = i;
     for (let k = i + 1; k < tokens.length && k <= i + 2; k++) {
       const u = tokens[k];
-      if (!sameLine(text, tokens[k - 1], u) || !/^[ \t]+$/.test(text.slice(tokens[k - 1].end, u.start))) break;
+      // One or two spaces join a name. Wider gaps or a tab are form columns: "Insured: Priyanka Deshmukh    Claim no.".
+      if (!sameLine(text, tokens[k - 1], u) || !/^ {1,2}$/.test(text.slice(tokens[k - 1].end, u.start))) break;
       if (u.initial) { last = k; continue; }
       if (u.shape !== 'title' || isOrgWord(u.fold) || isTitleWord(u.fold) || LABEL_STOP.has(u.fold) || /^[ \t]*:/.test(text.slice(u.end, u.end + 3))) break;
       last = k;

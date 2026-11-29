@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { PROFILE_IDS, PROFILES, Session, Vault, checkRules, emptyRules, formatRosterWarnings, isProfileId, openRules, sealRules, type TeamRules } from '../core/index.js';
+import { PROFILE_IDS, PROFILES, Session, Vault, receiptText, type EntityType, type ReceiptKind, checkRules, emptyRules, formatRosterWarnings, isProfileId, openRules, sealRules, type TeamRules } from '../core/index.js';
 import { describeLimit, LimitError, type LicenseState } from '../license/license.js';
 import { ENFORCED, stateFor } from '../license/config.js';
 import { startHttp } from './http.js';
@@ -29,6 +29,8 @@ Options for scrub
   --rules <file>         encrypted team rules file (client list, never hide list, industries, patterns)
   --out <file>           where to write the result (default: <name>.scrubbed.<ext>)
   --vault <file>         write the encrypted key file needed to restore (default: <name>.cwvault)
+  --receipt              also write an audit receipt (<out>.receipt.json): counts, settings and fingerprints, no client values
+  --label <text>         a note to put on the receipt (do not put a client's name in it)
   --strict               catch more, at the cost of more false masks
   --no-model             rules and client list only, no name model
   --no-ocr               do not read scanned pages or images (they are read by default when the license allows)
@@ -68,7 +70,7 @@ function parse(argv: string[]) {
     if (a.startsWith('--')) {
       const k = a.slice(2);
       const next = argv[i + 1];
-      if (['strict', 'no-model', 'no-ocr', 'help', 'all-dates'].includes(k)) flags[k] = true;
+      if (['strict', 'no-model', 'no-ocr', 'help', 'all-dates', 'receipt'].includes(k)) flags[k] = true;
       else if (next === undefined || next.startsWith('--')) throw new Error(`--${k} needs a value.`);
       else {
         flags[k] = next;
@@ -170,46 +172,71 @@ export async function main(argv: string[]): Promise<number> {
       const ext = extname(file).toLowerCase();
       const out = typeof flags.out === 'string' ? flags.out : sibling(file, 'scrubbed', ext === '.pdf' ? '.txt' : undefined);
       let summary = '';
+      let rec: { kind: ReceiptKind; input: string | Uint8Array; output: string | Uint8Array; counts: Partial<Record<EntityType, number>>; leftovers: number } | null = null;
+      const addCounts = (into: Partial<Record<EntityType, number>>, from: Partial<Record<EntityType, number>>) => {
+        for (const [t, n] of Object.entries(from)) into[t as EntityType] = (into[t as EntityType] ?? 0) + (n ?? 0);
+      };
       if (ext === '.xlsx') {
-        const res = await session.scrubXlsx(readFileSync(file));
+        const input = readFileSync(file);
+        const res = await session.scrubXlsx(input);
         writeFileSync(out, res.buffer);
+        const counts: Partial<Record<EntityType, number>> = {};
+        for (const sh of res.sheets) addCounts(counts, sh.report.counts);
+        rec = { kind: 'xlsx', input, output: res.buffer, counts, leftovers: 0 };
         summary = `${res.sheets.length} sheet(s) processed`;
       } else if (ext === '.docx') {
-        const res = await session.scrubDocx(readFileSync(file));
+        const input = readFileSync(file);
+        const res = await session.scrubDocx(input);
         writeFileSync(out, res.buffer);
+        rec = { kind: 'docx', input, output: res.buffer, counts: res.report.counts, leftovers: res.leftovers.length };
         summary = `${res.report.items} item(s) masked in the Word file`;
         for (const w of res.report.warnings) console.error(`Check: ${w}`);
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (IMAGE_EXT.has(ext)) {
         if (!ocr) throw new Error(flags['no-ocr'] ? 'Reading a picture needs the text reader, which --no-ocr switched off.' : 'The text reader files were not found next to the program, so pictures cannot be read here.');
-        const res = await session.scrubImage(readFileSync(file));
+        const input = readFileSync(file);
+        const res = await session.scrubImage(input);
         writeFileSync(out, res.text);
+        rec = { kind: 'image', input, output: res.text, counts: res.counts, leftovers: res.leftovers.length };
         summary = res.read ? `${res.spans.length} item(s) masked in the text read from the picture` : 'No text was found in the picture';
         console.error('Check: the text was read by software and may contain mistakes. Compare it with the picture before you rely on it. The result is text; the picture itself is not changed.');
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (ext === '.pdf') {
-        const res = await session.scrubPdf(readFileSync(file), typeof flags['pdf-password'] === 'string' ? flags['pdf-password'] : undefined);
+        const input = readFileSync(file);
+        const res = await session.scrubPdf(input, typeof flags['pdf-password'] === 'string' ? flags['pdf-password'] : undefined);
         writeFileSync(out, res.text);
+        rec = { kind: 'pdf', input, output: res.text, counts: res.counts, leftovers: res.leftovers.length };
         summary = `${res.spans.length} item(s) masked in ${res.pages} page(s)`;
         if (res.ocrPages.length) console.error(`Check: page(s) ${res.ocrPages.join(', ')} were scans and were read by software, which may contain mistakes. Compare them with the pages before you rely on the result.`);
         if (res.ocrBlocked) console.error('Check: this PDF has scanned pages, and reading scans needs a license. They were left out.');
         if (res.emptyPages.length && !res.ocrBlocked) console.error(`Check: page(s) ${res.emptyPages.join(', ')} gave no text${ocr ? ' even after reading them as pictures' : flags['no-ocr'] ? ' (reading scans is switched off)' : ' (the text reader files were not found next to the program)'}.`);
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else if (ext === '.csv') {
-        const res = await session.scrubCsv(readFileSync(file, 'utf8'));
+        const input = readFileSync(file, 'utf8');
+        const res = await session.scrubCsv(input);
         writeFileSync(out, res.text);
+        rec = { kind: 'csv', input, output: res.text, counts: res.report.counts, leftovers: res.leftovers.length };
         summary = `${res.report.cellsChanged} of ${res.report.cellsScanned + res.report.cellsMasked} cells changed`;
         for (const n of res.report.notes) console.error(`Check: ${n}`);
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s). Read the result before sharing it.`);
       } else {
-        const res = await session.scrubText(readFileSync(file, 'utf8'));
+        const input = readFileSync(file, 'utf8');
+        const res = await session.scrubText(input);
         writeFileSync(out, res.text);
+        rec = { kind: 'text', input, output: res.text, counts: res.counts, leftovers: res.leftovers.length };
         summary = `${res.spans.length} item(s) masked`;
         if (res.leftovers.length) console.error(`${res.leftovers.length} possible leftover(s) found. Read the result before sharing it.`);
       }
       const vaultFile = typeof flags.vault === 'string' ? flags.vault : join(dirname(file), `${basename(file, extname(file))}.cwvault`);
       writeFileSync(vaultFile, await session.vault.encrypt(pass));
       console.log(`${summary}. Result: ${out}. Key file: ${vaultFile}`);
+      if (flags.receipt === true && rec) {
+        const receipt = await session.receipt({ ...rec, appVersion: version(), label: typeof flags.label === 'string' ? flags.label : undefined, teamRulesFile: typeof flags.rules === 'string' });
+        const receiptFile = `${out}.receipt.json`;
+        writeFileSync(receiptFile, JSON.stringify(receipt, null, 2) + '\n');
+        console.log(`Audit receipt: ${receiptFile}`);
+        console.error(receiptText(receipt));
+      }
     } finally {
       await service.shutdown();
     }

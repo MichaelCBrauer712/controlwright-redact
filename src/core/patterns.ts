@@ -178,7 +178,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
       seenDates.add(m.index!);
       const lineStart = text.lastIndexOf('\n', m.index! - 1) + 1;
       // "DOB on file: Priya 3/14/1966, Arun 8/2/1961": a birth label earlier on the same line covers every full date after it.
-      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && /(?:19\d{2}|20(?:0\d|1[0-2]))/.test(m[0]));
+      const birthYear = /(?:19\d{2}|20(?:0\d|1[0-2]))/.test(m[0]);
+      // Chat: "...but not her DOB" on one line, then "its 11/06/1958" on the next. The line before asks for a birth date and holds no date of its own.
+      const prevStart = lineStart > 1 ? text.lastIndexOf('\n', lineStart - 2) + 1 : 0;
+      const prevLine = lineStart > 0 ? text.slice(prevStart, lineStart) : '';
+      const answersBirthQuestion = birthYear && m[0].length >= 8 && /\b(?:dob|d\.o\.b|date\s+of\s+birth|birth\s*date|birthday|b-day)\b/i.test(prevLine) && !/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:19|20)\d{2}-\d{2}-\d{2}/.test(prevLine) && !new RegExp(MONTHS + '\\.?\\s+\\d{1,2}', 'i').test(prevLine);
+      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion;
       if (dob) push(m.index!, m.index! + m[0].length, 'DOB', 0.92, 'Date after a birth date label', 'DOB:' + m[0]);
       else if (opts.maskAllDates) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date', 'DATE:' + m[0]);
     }
@@ -343,9 +348,11 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   }
 
   // Passport numbers need the word "passport" beside them, so they are found with no industry profile switched on.
-  for (const m of text.matchAll(/\bpassport(?:[ \t]+(?:no\.?|number|num\.?|#|id))?(?:[ \t]*\([^)\n]{1,15}\))?[ \t]*[:#=]?[ \t]*(?:no\.?|number|num\.?|#)?[ \t]*[:#=]?[ \t]*((?=[A-Z0-9]*\d)[A-Z0-9]{6,10})(?![A-Za-z0-9])/gi)) {
+  for (const m of text.matchAll(/\bpassport(?:[ \t]+(?:no\.?|number|num\.?|#|id))?(?:[ \t]*\([^)\n]{1,15}\))?(?:[ \t]+(?:is|was))?[ \t]*[:#=]?[ \t]*(?:no\.?|number|num\.?|#)?[ \t]*[:#=]?[ \t]*((?=[A-Z0-9]*\d)[A-Z0-9]{6,10}|[A-Z]{1,3}[ \t-]\d{5,9})(?![A-Za-z0-9])/gi)) {
+    // Letters, a space and digits ("PAA 226418") must be written in capitals, so "passport is up 123456" is left alone.
+    if (/[ \t-]/.test(m[1]) && !/^[A-Z]{1,3}[ \t-]\d{5,9}$/.test(m[1])) continue;
     const start = m.index! + m[0].length - m[1].length;
-    push(start, start + m[1].length, 'PASSPORT', 0.88, 'Number after the word passport', 'PASSPORT:' + m[1].toLowerCase());
+    push(start, start + m[1].length, 'PASSPORT', 0.88, 'Number after the word passport', 'PASSPORT:' + m[1].toLowerCase().replace(/[ \t-]/g, ''));
   }
   // "1750 Pine Ridge Road #212, Naples 34109": a ZIP after a city with no state, on a line that already has a street.
   for (const m of text.matchAll(new RegExp(`\\b${STREET_SUFFIX}\\b[^\\n]{0,40}?(?:,[ \\t]*(?:\\p{Lu}[\\p{L}.'-]+[ \\t]+){1,3}|[ \\t]+(?:in|at|near)[ \\t]+(?:\\p{Lu}[\\p{L}.'-]+[ \\t]+){0,2}\\p{Lu}[\\p{L}.'-]+,[ \\t]*)(\\d{5})(?![\\d-])`, 'gu'))) {

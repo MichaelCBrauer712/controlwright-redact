@@ -213,6 +213,14 @@ function detectSecrets(text: string, push: Push): void {
     const at = m.index! + m[0].length - m[1].length;
     push(at, at + v.length, 'SECRET', 0.84, 'Password-like value after the word password', 'SECRET:' + v);
   }
+  // "passphrase maple fox lantern 4412": a spoken style passphrase, plain words that end in a number, right after the label.
+  const NOT_PHRASE_LEAD = new Set(['is', 'was', 'for', 'to', 'of', 'on', 'in', 'the', 'a', 'an', 'your', 'my', 'our', 'their', 'and', 'with', 'not', 'has', 'had', 'will', 'can', 'must', 'should', 'if', 'when', 'at', 'by', 'from', 'as', 'it', 'its', 'this', 'that', 'you', 'we', 'they', 'be', 'are', 'reset', 'change', 'changed', 'policy', 'manager', 'rules', 'required']);
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:pass(?:phrase|code)|pass[ -]phrase)[ \t]+((?:[a-z]{2,12}[ \t]+){2,5}[a-z]{0,8}\d[a-z\d]{0,8})(?![\p{L}\p{N}])/gu)) {
+    const lead = m[1].split(/[ \t]+/)[0];
+    if (NOT_PHRASE_LEAD.has(lead)) continue;
+    const at = m.index! + m[0].length - m[1].length;
+    push(at, at + m[1].length, 'SECRET', 0.86, 'Plain words and a number after a passphrase label', 'SECRET:' + m[1]);
+  }
   // password "value" with no colon, as people type it in notes.
   for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:pass(?:word|wd|code|phrase)|pwd)[ \t]+(?:"([^"\n]{4,128})"|“([^”\n]{4,128})”)/giu)) {
     const v = m[1] ?? m[2];
@@ -250,6 +258,12 @@ function detectIntl(text: string, push: Push): void {
   for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?(?![A-Za-z0-9])/g)) {
     // Spaces may split the groups differently from the standard four, so test the text with the spaces taken out.
     if (validIban(m[0])) push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.96, 'IBAN bank account number', 'ACCOUNT:' + m[0].replace(/\s+/g, ''));
+  }
+  // A SWIFT or BIC code needs the label beside it: eight or eleven capitals and digits, bank, country, place and an optional branch.
+  for (const m of text.matchAll(/\b(?:swift|bic)(?:[ \t/-]+(?:code|bic|swift|address))?[ \t]*(?:is|:|=|#)?[ \t]*([A-Za-z]{6}[A-Za-z0-9]{2}(?:[A-Za-z0-9]{3})?)(?![A-Za-z0-9])/gi)) {
+    if (m[1] !== m[1].toUpperCase() || !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(m[1])) continue;
+    const at = m.index! + m[0].length - m[1].length;
+    push(at, at + m[1].length, 'ACCOUNT', 0.9, 'SWIFT or BIC bank code after its label', 'ACCOUNT:swift:' + m[1]);
   }
   for (const m of text.matchAll(UK_NI)) push(m.index!, m.index! + m[0].length, 'NATIONALID', 0.9, 'UK National Insurance number', 'NATIONALID:' + m[0].replace(/\s+/g, ''));
   for (const m of text.matchAll(/(?<![\d-])([1-79]\d{2})([ -])(\d{3})\2(\d{3})(?![\d-])/g)) {

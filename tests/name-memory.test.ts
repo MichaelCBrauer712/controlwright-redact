@@ -96,6 +96,22 @@ describe('trust and estate documents', () => {
     expect(s.restore(out).text).toBe(text);
   });
 
+  it('ties a first name and middle initial, and a first name at a line end, to the full name found earlier', async () => {
+    const a = 'Successor Trustee: Kevin I. Ostrowski, a family friend.\n\nAccepted by:\nKevin I.\n\nIf Kevin I. is unable to serve, Yusra Haddad shall serve.';
+    const s1 = new Session();
+    s1.settings.profiles = ['advisor', 'legal'] as any;
+    const o1 = (await s1.scrubText(a)).text;
+    expect(o1).not.toMatch(/Kevin|Ostrowski|\bI\./);
+    expect(s1.restore(o1).text).toBe(a);
+    const b = 'Grantor: Margaret A. Thornberry. Signed by Margaret\nThornberry on file.';
+    const s2 = new Session();
+    s2.settings.profiles = ['advisor', 'legal'] as any;
+    const o2 = (await s2.scrubText(b)).text;
+    expect(o2).not.toMatch(/Margaret|Thornberry/);
+    expect(o2).not.toMatch(/\]\n\[|\]\nThornberry/);
+    expect(s2.restore(o2).text).toBe(b);
+  });
+
   it('does not join two different people listed on neighbouring lines', async () => {
     const text = 'Trustee: Margaret Thornberry\nSuccessor: Dale Hendricks\nWitness: Priya Raman-Okafor';
     const { s, out } = await mask(text);

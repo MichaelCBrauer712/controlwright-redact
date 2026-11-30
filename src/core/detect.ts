@@ -206,6 +206,15 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
       out.push({ start: a, end: b, type: 'NAME', source: 'context', confidence: 0.75, entityKey: 'text:' + text.slice(a, b).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason: 'Same name as earlier in this text' });
       continue;
     }
+    // "Kevin I." when "Kevin I. Ostrowski" was found earlier: the initial belongs to the name, so it is hidden with it.
+    if (seed.form === 'first') {
+      const words = seed.key.replace(/^text:/, '').split(' ');
+      const init = /^[ \t]+(\p{Lu})\.(?![\p{L}\d])/u.exec(text.slice(end, end + 6));
+      if (words.length >= 3 && words[1].length === 1 && init && init[1].toLowerCase() === words[1] && !spans.some((x) => x.start < end + init[0].length && end < x.end)) {
+        out.push({ start, end: end + init[0].length, type: 'NAME', source: 'context', confidence: 0.72, entityKey: seed.key, form: 'full', reason: 'First name and middle initial of a person found earlier in this text' });
+        continue;
+      }
+    }
     out.push({ start, end, type: 'NAME', source: 'context', confidence: 0.72, entityKey: seed.key, form: seed.form, reason: 'Same name as earlier in this text' });
   }
   return out;
@@ -289,9 +298,11 @@ function mergeWrappedNames(text: string, spans: Span[]): Span[] {
     if (!/^\p{Lu}[\p{L}'\u2019-]+$/u.test(bt)) continue;
     if (at.split(/\s+/).length > 3) continue;
     const key = 'text:' + (at + ' ' + bt).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
-    if (!(/\p{Lu}\.$/u.test(at) || known.has(key))) continue;
+    // "Margaret" at the end of a line and "Thornberry" on the next, when Thornberry is already tied to "Margaret A. Thornberry".
+    const sameFirst = b.form === 'last' && !!b.entityKey && !/\s/.test(at) && at.toLowerCase() === b.entityKey.replace(/^text:/, '').split(' ')[0];
+    if (!(/\p{Lu}\.$/u.test(at) || known.has(key) || sameFirst)) continue;
     drop.add(b);
-    grown.set(a, { ...a, end: b.end, entityKey: key, form: 'full', confidence: Math.max(a.confidence, b.confidence), reason: 'Name wrapped across a line end' });
+    grown.set(a, { ...a, end: b.end, entityKey: sameFirst ? b.entityKey : key, form: 'full', confidence: Math.max(a.confidence, b.confidence), reason: 'Name wrapped across a line end' });
   }
   if (drop.size === 0) return spans;
   return spans.filter((s) => !drop.has(s)).map((s) => grown.get(s) ?? s);

@@ -1,0 +1,31 @@
+LAST WILL AND TESTAMENT OF [[ROSALIND T. CASTELLANE|NAME]]
+
+I, [[Rosalind T. Castellane|NAME]], born [[02/09/1954|DOB]], living at
+[[7719 Marlin Cay Court, Naples, Florida 34109|ADDR|7719,marlin,naples,34109]], in {{Collier County}},
+declare this to be my Last Will and revoke all earlier wills.
+
+ARTICLE I. FAMILY
+I am married to [[Evander M. Castellane|NAME]]. I have two children,
+[[Tamsin Castellane-Rhee|NAME]] and [[Bram Castellane|NAME]]. My grandson is
+[[Linus Rhee|NAME]].
+
+ARTICLE II. PERSONAL REPRESENTATIVE
+I name my husband, [[Evander M. Castellane|NAME]], as Personal Representative. If he
+cannot serve, I name [[Kevin I. Ostrowski|NAME]]. If [[Kevin I. Ostrowski|NAME|kevin,ostrowski]]
+cannot serve, I name [[Yusra Haddad|NAME]].
+
+ARTICLE III. GIFTS
+I give my {{Schwab}} Roth IRA, account number [[70418880|ACCT]], to my husband. I give
+the residue of my estate in equal shares to my children, with a share for
+[[Linus|NAME|linus]] held under the {{Florida Uniform Transfers to Minors Act}}.
+
+Signed on March 14, 2018.
+
+______________________________
+[[Rosalind T. Castellane|NAME]]
+
+Witnesses:
+______________________________
+[[Odalys Brennecke|NAME]]
+______________________________
+[[Fitzgerald Oyelaran|NAME]]

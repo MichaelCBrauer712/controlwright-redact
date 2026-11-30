@@ -1,0 +1,11 @@
+Household,Account,Registration,Ticker,Shares,Cost Basis,Acquired,Unrealized Gain
+[[Evander M. Castellane and Rosalind T. Castellane|NAME]],[[70418862|ACCT]],JTWROS,{{VTI}},1250,{{212400.00}},{{02/11/2016}},48210.55
+[[Evander M. Castellane and Rosalind T. Castellane|NAME]],[[70418862|ACCT]],JTWROS,{{AGG}},800,{{81200.00}},{{06/03/2019}},-3120.40
+[[Evander M. Castellane and Rosalind T. Castellane|NAME]],[[70418862|ACCT]],JTWROS,{{MUB}},300,{{31050.00}},{{01/15/2018}},-950.25
+[[Evander M. Castellane|NAME]],[[70418871|ACCT]],Traditional IRA,{{VXUS}},640,{{39800.10}},{{11/20/2021}},-2210.00
+[[Rosalind T. Castellane|NAME]],[[70418880|ACCT]],Roth IRA,{{QQQ}},95,{{28750.00}},{{04/09/2020}},11902.33
+[[Castellane Family Revocable Living Trust|NAME|castellane]],[[84120356|ACCT]],Trust,{{SCHD}},1100,{{64350.00}},{{09/30/2022}},7120.10
+[[Castellane Family Revocable Living Trust|NAME|castellane]],[[84120356|ACCT]],Trust,{{BND}},900,{{70200.00}},{{03/17/2021}},-6410.00
+[[Tamsin Castellane-Rhee|NAME]],[[39562718|ACCT]],Rollover IRA,{{VTI}},410,{{70150.20}},{{08/26/2019}},21680.00
+{{FBO}} [[Linus Rhee|NAME]] UTMA,[[55207418|ACCT]],UTMA,{{VOO}},38,{{12100.50}},{{12/05/2023}},1905.20
+[[Bram Castellane|NAME]],[[61934750|ACCT]],Individual,{{IVV}},62,{{26420.00}},{{05/14/2018}},12018.44

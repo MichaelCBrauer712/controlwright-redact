@@ -1,0 +1,16 @@
+Same file test: steps for the firm
+
+Every name, number, address and account in these files is invented. No real client is in them. Do not add any.
+
+What to do
+1. Use PrivacyScrubber the way the firm would use it day to day, under the firm's own key and the settings the firm would choose (for example the Wealth Management profile). Write down which profile and settings you used.
+2. Run each file in this folder through it:
+   01_tax_lots.csv
+   02_trust_agreement.txt (and 02_trust_agreement.pdf if you want to test the PDF path)
+   03_review_notes_and_email.txt
+   04_scanned_will.pdf (this one is an image only scan, like the scanned will from the pilot)
+3. Save each masked result in a new folder named "outputs". Keep the same file name, with whatever ending the tool gives the result. For example 01_tax_lots.csv becomes 01_tax_lots.csv or 01_tax_lots_masked.csv. The number at the start of the name is what matters.
+4. For the scanned will, save the redacted file the tool produces. If the tool only shows the result on screen, save a screenshot of each page instead.
+5. Send the "outputs" folder back, with the profile and settings you used.
+
+Please do not fix or retry anything between runs. One run per file, first result as it comes.

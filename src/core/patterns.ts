@@ -1,5 +1,5 @@
 import { digitsOnly, isWordChar } from './normalize.js';
-import { COMMON_WORDS, US_STATES } from './lexicon.js';
+import { COMMON_WORDS, US_STATES, US_STATE_NAMES } from './lexicon.js';
 import { detectExtra } from './secrets.js';
 import type { CustomPattern, EntityType, Span } from './types.js';
 
@@ -14,10 +14,10 @@ const TOLL_FREE = new Set(['800', '833', '844', '855', '866', '877', '888']);
 const SECURITY_ID_CTX = /\b(?:cusips?|isin|sedol|tickers?|symbols?)\b/i;
 const PHONE_CTX = /(?:phone|cell|mobile|tel|telephone|fax|call|text|ph)[^\n\d]{0,15}$/i;
 const ACCT_CTX = /(?:acct|account|a\/c|acc|ira|roth|brokerage|portfolio|custodian)\b[^\n\d]{0,25}$/i;
-const BIRTH_WORD = /(?:\bdob\b|d\.o\.b|date\s+of\s+birth|birth\s*date|birthday|\bborn\b|b-day)/i;
+const BIRTH_WORD = /(?:\bdob\b|d\.o\.b|dates?\s+of\s+birth|birth\s*dates?|birthday|\bborn\b|b-day)/i;
 const NUMBER_WORDS = 'zero|oh|one|two|three|four|five|six|seven|eight|nine';
 const DATE_WORDS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|january|february|march|april|may|june|july|august|september|october|november|december';
-const DOB_CTX = /(?:dob|d\.o\.b\.?|date\s+of\s+birth|birth\s*date|birthday|born(?:\s+on)?|b-day)[^\n\d]{0,15}$/i;
+const DOB_CTX = /(?:dob|d\.o\.b\.?|dates?\s+of\s+birth|birth\s*dates?|birthday|born(?:\s+on)?|b-day)[^\n\d]{0,15}$/i;
 
 const EIN_PREFIXES = new Set(
   [
@@ -186,7 +186,10 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
       const prevStart = lineStart > 1 ? text.lastIndexOf('\n', lineStart - 2) + 1 : 0;
       const prevLine = lineStart > 0 ? text.slice(prevStart, lineStart) : '';
       const answersBirthQuestion = birthYear && m[0].length >= 8 && /\b(?:dob|d\.o\.b|date\s+of\s+birth|birth\s*date|birthday|b-day)\b/i.test(prevLine) && !/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:19|20)\d{2}-\d{2}-\d{2}/.test(prevLine) && !new RegExp(MONTHS + '\\.?\\s+\\d{1,2}', 'i').test(prevLine);
-      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion;
+      // "dates of birth are 07/22/1951 and" at the end of a line, "02/09/1954" at the start of the next: the list carries over the line break.
+      const startsLine = /^[ \t]*$/.test(text.slice(lineStart, m.index!));
+      const continuesBirthList = birthYear && startsLine && BIRTH_WORD.test(prevLine) && /(?:\d|\band|[,;&])\s*$/i.test(prevLine);
+      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion || continuesBirthList;
       if (dob) push(m.index!, m.index! + m[0].length, 'DOB', 0.92, 'Date after a birth date label', 'DOB:' + m[0]);
       else if (opts.maskAllDates) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date', 'DATE:' + m[0]);
     }
@@ -267,7 +270,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   for (const m of text.matchAll(/\bP\.?\s?O\.?\s?Box\s+\d+\b/gi)) {
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.85, 'PO Box', 'ADDRESS:' + m[0].toLowerCase());
   }
-  const stateZip = new RegExp(`(?:([\\p{Lu}][\\p{L}.'\\u2019-]+(?:\\s[\\p{Lu}][\\p{L}.'\\u2019-]+){0,2}),\\s*)?\\b(?:${US_STATES.split(' ').join('|')})\\s+\\d{5}(?:-\\d{4})?\\b`, 'gu');
+  const stateZip = new RegExp(`(?:([\\p{Lu}][\\p{L}.'\\u2019-]+(?:\\s[\\p{Lu}][\\p{L}.'\\u2019-]+){0,2}),\\s*)?\\b(?:${US_STATES.split(' ').join('|')}|${US_STATE_NAMES})\\s+\\d{5}(?:-\\d{4})?\\b`, 'gu');
   for (const m of text.matchAll(stateZip)) {
     // Skip a city that starts mid word, and avoid swallowing a street already caught.
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.8, 'City, state and ZIP', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));

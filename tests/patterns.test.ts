@@ -22,6 +22,14 @@ describe('patterns', () => {
     // 9xx numbers are ITIN style tax IDs, still personal data, so they stay masked.
     expect(types('Ref 912-93-3456')).toContain('SSN:912-93-3456');
   });
+  it('keeps a list of birth dates together across a line break, and reads a spelled out state in an address', () => {
+    const t = types('their dates of birth are 07/22/1951 and\n02/09/1954, and they live in Naples, Florida 34109.');
+    expect(t).toContain('DOB:07/22/1951');
+    expect(t).toContain('DOB:02/09/1954');
+    // A date that starts a line after text that is not a birth list stays a plain date.
+    expect(types('Closed on 07/22/2019 and\n02/09/2020 was the next one')).not.toContain('DOB:02/09/2020');
+    expect(types('Naples, Florida 34109').some((x) => x.startsWith('ADDRESS:'))).toBe(true);
+  });
   it('finds emails and phones', () => {
     const t = types('Write jane.doe+x@example.co.uk or call (239) 555-0147 or 239.555.0188');
     expect(t).toContain('EMAIL:jane.doe+x@example.co.uk');

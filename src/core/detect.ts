@@ -139,6 +139,13 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
         for (const nick of givenNameForms(first)) if (nick !== ff && nick.length >= 3 && !COMMON_WORDS.has(nick) && !isOrgWord(nick) && !isFirmWord(nick)) add(nick, s.entityKey, 'first');
       }
       if (lf.length >= 4 && !COMMON_WORDS.has(lf) && !isOrgWord(lf) && !isFirmWord(lf)) add(last, s.entityKey, 'last');
+      // "Castellane-Rhee" found: "Rhee" on its own later (a grandson's surname) belongs to the same family name.
+      if (last.includes('-')) {
+        for (const part of last.split('-')) {
+          const pf = fold(part);
+          if (pf.length >= 4 && !COMMON_WORDS.has(pf) && !isOrgWord(pf) && !isFirmWord(pf)) add(part, s.entityKey, 'last');
+        }
+      }
     }
     return seeds;
   };

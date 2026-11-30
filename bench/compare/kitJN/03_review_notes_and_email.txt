@@ -1,0 +1,33 @@
+Annual review notes, Castellane household. Met with [[Evander|NAME|evander]] and
+[[Ros|NAME|ros]] on Thursday at the office.
+
+Evander (born [[07/22/1951|DOB]]) wants to move part of the {{Schwab}} joint account
+[[70418862|ACCT]] toward munis. The one we looked at was CUSIP {{13063DRJ9}}.
+The {{Orion}} report shows a balance of {{$1,482,300.17}} across the household.
+ros says Tamsin's wedding fund is separate and not to touch it. [[Tamsin|NAME|tamsin]]
+is getting married in June and her fiance, [[Dario Ferreira-Lund|NAME]], is
+handling the venue deposit.
+
+Bram called afterwards from [[727-410-3376|CONTACT]] about the UTMA for
+[[Linus|NAME|linus]]. I told him the custodian needs the minor's SSN,
+[[502-33-7716|SSN]], on the form.
+
+---
+
+From: the advisor
+To: [[Genevieve Aldridge|NAME]], CPA
+Subject: Castellane 2026 estimate and RMD
+
+Genevieve,
+
+Evander's RMD for 2026 comes from the IRA, account [[70418871|ACCT]]. Please use
+his SSN [[411-72-8830|SSN]] on the {{Form 8606}}. For Rosalind, her SSN is
+[[428-55-1904|SSN]] and her birth date is [[02/09/1954|DOB]].
+
+You can reach her at [[239-555-0163|CONTACT]] or [[rcastellane61@comcast.net|CONTACT]].
+Mailing address for the 1099s: [[7719 Marlin Cay Ct, Naples FL 34109|ADDR]].
+
+I will send the {{Schwab Advisor Center}} export through the secure portal.
+
+Thanks,
+Dana

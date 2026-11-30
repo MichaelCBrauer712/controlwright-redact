@@ -1,0 +1,11 @@
+CLAIM FILE NOTES (auto, two vehicle)  ticket {{CHG0021977}}
+
+10/22  First notice taken by phone from the policyholder, Teodoro Vasquez-Lund, who called from [[(727) 555-0193|CONTACT]]. Policy [[AX-77-3140562|ID]], claim opened as [[CL-26-0098214|ID]]. He was rear ended at the light on Fourth Street North and says he was not hurt.
+
+His vehicle: 2021 Subaru Outback, VIN [[4S4BTANC5M3150782|ID]], plate [[KDR 4471|ID]]. His DL on file is [[V220-481-62-337-0|ID]], expires 2029. Mailing address [[2217 Bayou Grande Blvd NE, Apt 6, St. Petersburg, FL 33703|ADDR]].
+
+Other driver: [[Colleen Brandvold|NAME]], carrier {{Geico}}, claim reference from them [[0541889-20|ID]]. Her number is [[813-555-0126|CONTACT]]. The police report is pending, officer badge [[3318|ID]]; the department says allow ten business days.
+
+10/24  Photos reviewed. Rear bumper cover and sensor, estimate {{$3,840}}. Teodoro asked for his own shop, {{Gulf Coast Collision}}, and we approved it. He prefers email at [[tvlund@example.org|CONTACT]].
+
+10/29  Called [[Colleen|NAME]] again, voicemail. Left a message with the claim number. Next step is a recorded statement.

@@ -157,7 +157,8 @@ describe('formats added after the first comparison', () => {
     expect(found('Claim CLM-2026-0049318, policy HO3 7714 2290 05')).toEqual(expect.arrayContaining(['CLAIM:CLM-2026-0049318', 'POLICY:HO3 7714 2290 05']));
     expect(found('MRN 00482915')).toContain('MRN:00482915');
     expect(found('VIN 1M8GDM9AXKP042788')).toContain('VIN:1M8GDM9AXKP042788');
-    expect(found('VIN 1M8GDM9AXKP042789')).toEqual([]); // wrong check digit
+    expect(found('1M8GDM9AXKP042789')).toEqual([]); // no label and a wrong check digit
+    expect(found('VIN 1M8GDM9AXKP042789')).toContain('VIN:1M8GDM9AXKP042789'); // the label is enough
     expect(found('Medicare MBI 1EG4-TE5-MK73')).toContain('NATIONALID:1EG4-TE5-MK73');
     expect(found('policy is in force')).toEqual([]);
   });
@@ -265,5 +266,31 @@ describe('round 4 formats', () => {
   it('masks a labelled SWIFT or BIC code and nothing else called swift', async () => {
     expect(await mask('Wire to SWIFT: CHASUS33XXX and BIC DEUTDEFF')).toBe('Wire to SWIFT: [ACCOUNT_1] and BIC [ACCOUNT_2]');
     expect(await mask('the swift response was quick')).toBe('the swift response was quick');
+  });
+});
+
+describe('pack K formats', () => {
+  const found = (t: string) => detectPatterns(t).map((s) => s.entityKey);
+  it('masks more street words, but a weak suffix does not cut a street name short', () => {
+    expect(found('now 9 Sandpiper Cove, Marco Island, FL 34145')).toHaveLength(1);
+    expect(found('2815 Palm Ridge Blvd, Naples FL 34114')).toHaveLength(1);
+    expect(found('88 Willow Bend Road, Tampa FL 33606')).toHaveLength(1);
+  });
+  it('joins a UK street, town, postcode and country into one address', () => {
+    expect(found('14 Calder Mews, Harrogate HG1 2TR, United Kingdom')).toHaveLength(1);
+  });
+  it('finds labelled ids with a few words between the label and the value', () => {
+    expect(found('claim opened as CL-26-0098214')).toContain('CLAIM:CL260098214');
+    expect(found('claim reference from them 0541889-20')).toHaveLength(1);
+    expect(found('My customer ID with you is RC-20931')).toHaveLength(1);
+  });
+  it('masks a social security number typed one digit at a time after its label', () => {
+    expect(found('ssn 2 3 9 4 4 1 7 0 6')).toContain('SSN:239441706');
+    expect(found('the numbers 1 2 3 4 5 6 7 8 9 are a count')).toEqual([]);
+  });
+  it('reads a spoken number with the word dash and a spoken email in whole words', () => {
+    expect(found('My account number is four four one seven, dash, eight eight two six today')).toHaveLength(1);
+    expect(found('send it to marcia dot delaney at example dot net please')).toHaveLength(1);
+    expect(found('look at the example dot com site')).toEqual([]);
   });
 });

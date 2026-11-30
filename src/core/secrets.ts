@@ -153,7 +153,7 @@ const NOT_A_VALUE = new Set([
   'invalid', 'incorrect', 'wrong', 'missing', 'pending', 'sent', 'saved', 'stored', 'protected', 'managed', 'policy', 'manager', 'reminder', 'verified', 'enabled', 'disabled', 'needed', 'unchanged',
 ]);
 
-const LABEL_WORDS = String.raw`pass(?:word|wd|code|phrase)|pwd|passw|secret|api[ _-]?key|apikey|access[ _-]?key(?:[ _-]?id)?|secret[ _-]?(?:access[ _-]?)?key|private[ _-]?key|client[ _-]?secret|(?:auth|access|refresh|bearer|session|api|bot|oauth)[ _-]?token|token|credentials?|security[ _-]?(?:answer|code)|pin[ _-]?code|login`;
+const LABEL_WORDS = String.raw`pass(?:word|wd|code|phrase)|pwd|passw|secret|api[ _-]?key|apikey|access[ _-]?key(?:[ _-]?id)?|secret[ _-]?(?:access[ _-]?)?key|private[ _-]?key|client[ _-]?secret|(?:auth|access|refresh|bearer|session|api|bot|oauth)[ _-]?token|token|credentials?|security[ _-]?(?:answer|code)|pin[ _-]?code|login|(?:backup|recovery|mfa|2fa|verification|one[ -]time|reset)[ _-]?codes?|otp`;
 
 function looksLikeValue(v: string, strongLabel: boolean): boolean {
   if (v.length < (strongLabel ? 4 : 8)) return false;
@@ -183,7 +183,7 @@ function detectSecrets(text: string, push: Push): void {
   }
   // name = value, name: value or "name is value" where the name says it is a password or a key.
   const assign = new RegExp(
-    String.raw`(?<![\p{L}\p{N}])((?:[A-Za-z0-9_.-]{0,40}?)(?:${LABEL_WORDS})(?:[A-Za-z0-9_.-]{0,40}?))(?:[ \t]+(?:for|of|to|on)\b[^\n:="'.]{1,40}?)?[ \t]*(?:[:=]|[ \t]+(?:is|was|=|will be|changed to|now)[ \t]+)[ \t]*(?:"([^"\n]{4,128})"|'([^'\n]{4,128})'|“([^”\n]{4,128})”|([^\s"'“”,;]{4,200}))`,
+    String.raw`(?<![\p{L}\p{N}])((?:[A-Za-z0-9_.-]{0,40}?)(?:${LABEL_WORDS})(?:[A-Za-z0-9_.-]{0,40}?))(?:[ \t]+(?:for|of|to|on)\b[^\n:="'.]{1,40}?)?[ \t]*(?:[:=]|,?[ \t]+(?:which[ \t]+(?:is|was)|that[ \t]+is|is|was|=|will be|changed to|now)[ \t]+)[ \t]*(?:"([^"\n]{4,128})"|'([^'\n]{4,128})'|“([^”\n]{4,128})”|([^\s"'“”,;]{4,200}))`,
     'giu',
   );
   for (const m of text.matchAll(assign)) {

@@ -1,4 +1,4 @@
-import { COMMON_WORDS, DEFAULT_ALLOWLIST, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
+import { COMMON_WORDS, DEFAULT_ALLOWLIST, givenNameForms, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
 import { detectNames } from './names.js';
 import { fold } from './normalize.js';
 import { detectCustom, detectPatterns } from './patterns.js';
@@ -133,7 +133,11 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
       const ff = fold(first);
       const lf = fold(last);
       if (ff === lf) continue;
-      if (ff.length >= 3 && !COMMON_WORDS.has(ff) && !isOrgWord(ff) && !isFirmWord(ff)) add(first, s.entityKey, 'first');
+      if (ff.length >= 3 && !COMMON_WORDS.has(ff) && !isOrgWord(ff) && !isFirmWord(ff)) {
+        add(first, s.entityKey, 'first');
+        // "Deborah Kowalski-Reyes" found: a later "deb" is the same person.
+        for (const nick of givenNameForms(first)) if (nick !== ff && nick.length >= 3 && !COMMON_WORDS.has(nick) && !isOrgWord(nick) && !isFirmWord(nick)) add(nick, s.entityKey, 'first');
+      }
       if (lf.length >= 4 && !COMMON_WORDS.has(lf) && !isOrgWord(lf) && !isFirmWord(lf)) add(last, s.entityKey, 'last');
     }
     return seeds;
@@ -153,6 +157,20 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
     const start = m.index!;
     const end = start + m[0].length;
     if (ranges.some((r) => start >= r.a && end <= r.b)) continue;
+    // "Soon-Ok Baek" when Baek is a surname found earlier: the capitalised word in front is the given name.
+    if (seed?.form === 'last' || link?.form === 'last' || sharedSurnames.has(f)) {
+      const g = /(?<![\p{L}\d'\u2019-])(\p{Lu}[\p{L}'\u2019-]{1,24})[ \t]+$/u.exec(text.slice(Math.max(0, start - 40), start));
+      if (g) {
+        const gs = start - (g[0].length);
+        const gf = fold(g[1]);
+        const before = text.slice(0, gs).replace(/[ \t]+$/, '');
+        const midSentence = before !== '' && !/[.!?:;\n]$/.test(before);
+        const hyphenated = /\p{L}-\p{L}/u.test(g[1]);
+        if ((midSentence || hyphenated) && gf.length >= 3 && !COMMON_WORDS.has(gf) && !isTitleWord(gf) && !isOrgWord(gf) && !isFirmWord(gf) && !isSuffixWord(gf) && !spans.some((s) => s.start < gs + g[1].length && gs < s.end) && !out.some((s) => s.start < gs + g[1].length && gs < s.end)) {
+          out.push({ start: gs, end: gs + g[1].length, type: 'NAME', source: 'context', confidence: 0.7, entityKey: 'text:' + g[1].toLowerCase(), form: 'full', reason: 'Given name in front of a surname found earlier in this text' });
+        }
+      }
+    }
     const next = /^[ \t]+([\p{L}][\p{L}-]*)/u.exec(text.slice(end, end + 40));
     // "Price Waterhouse" is a firm; "the Fairweather household" and "the Smith family" are people.
     if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1]))) && !/^(?:household|households|family|families)$/.test(fold(next[1]))) continue;
@@ -208,6 +226,18 @@ function valueMemory(text: string, spans: Span[]): Span[] {
   return out;
 }
 
+/** A model span that starts or ends inside a hyphenated word ("Jun-ho", "Soon-Ok") is widened to the whole word. */
+function snapHyphens(text: string, s: Span): void {
+  let a = s.start;
+  let b = s.end;
+  while (a >= 2 && text[a - 1] === '-' && /\p{L}/u.test(text[a - 2])) { a -= 1; while (a > 0 && /\p{L}/u.test(text[a - 1])) a -= 1; }
+  while (b < text.length - 1 && text[b] === '-' && /\p{L}/u.test(text[b + 1])) { b += 1; while (b < text.length && /\p{L}/u.test(text[b])) b += 1; }
+  if (a === s.start && b === s.end) return;
+  s.start = a;
+  s.end = b;
+  s.entityKey = 'text:' + text.slice(a, b).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
+}
+
 export async function detect(text: string, opts: DetectOptions = {}): Promise<Span[]> {
   const threshold = opts.threshold ?? (opts.strict ? 0.3 : 0.5);
   const ctx: DetectContext = { allowlist: new Set([...DEFAULT_ALLOWLIST, ...(opts.allowlist ?? [])].map((p) => fold(p).replace(/\s+/g, ' ').trim())) };
@@ -222,6 +252,7 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
     if (d.guessesNames && (opts.idsOnly || opts.guessNames === false)) continue;
     const found = await d.detect(text, ctx);
     if (d.guessesNames) nameModelRan = true;
+    for (const s of found) if (s.type === 'NAME') snapHyphens(text, s);
     modelSpans.push(...found.filter((s) => s.source === 'model'));
     spans.push(...found);
   }

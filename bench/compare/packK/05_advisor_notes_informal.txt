@@ -1,0 +1,12 @@
+met w/ deborah kowalski-reyes and her husband ramon today at the office, 2 hrs. [[Deborah Kowalski-Reyes|NAME|deborah,kowalski,reyes]] turns 60 in march and wants out by june. [[deb|NAME]] says ramon already took his pension lump sum so we are rolling hers only.
+
+ramon was a bit quiet, [[Ramon|NAME]] hasnt been comfortable with markets since 2022. their daughter [[Sofia|NAME]] is a junior at {{Emory}} and they pay about {{$31,000}} a year.
+
+things to do
+- get the plan id off her statement, it was [[PL-558201|ID]]
+- she read me her ssn for the beneficiary form: [[2 3 9 4 4 1 7 0 6|SPACED]]
+- address changed in june, now [[9 Sandpiper Cove, Marco Island, FL 34145|ADDR]]
+- cell is [[239.555.0171|CONTACT]], dont call the house line
+- send them the {{Form CRS}} and the {{Form ADV}} part 2 before the next meeting
+
+also, ask [[Mr. Kowalski-Reyes|NAME|kowalski,reyes]] whether he wants his email on the household report. i think he said it was ramon.kr@example.net but i could be wrong.

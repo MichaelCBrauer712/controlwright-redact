@@ -68,8 +68,11 @@ function cardPrefixOk(d: string): boolean {
 const MONTHS =
   '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
-const STREET_SUFFIX =
-  '(?:Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise)';
+const STRONG_SUFFIX =
+  'Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise';
+// Words that end a street name ("9 Sandpiper Cove") but also sit in the middle of one ("2815 Palm Ridge Blvd"): they count only when no ordinary suffix follows.
+const WEAK_SUFFIX = 'Cove|Hollow|Ridge|Bend|Landing|Alley|Plaza';
+const STREET_SUFFIX = `(?:${STRONG_SUFFIX}|(?:${WEAK_SUFFIX})(?![ \\t]+(?:${STRONG_SUFFIX})\\b))`;
 
 const VIN_MAP: Record<string, number> = { A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8, J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9, S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9 };
 const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
@@ -226,10 +229,15 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     }
   }
 
+  // A social security number typed one digit at a time after its label: "ssn 2 3 9 4 4 1 7 0 6".
+  for (const m of text.matchAll(/\b(?:ssn|social(?:[ \t]+security)?(?:[ \t]+(?:number|no\.?|#))?|tax[ \t]*id|itin)\b[^\n\d]{0,25}((?:\d[ .-]){8}\d)(?!\d)/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'SSN', 0.88, 'Nine single digits after a social security label', 'SSN:' + m[1].replace(/\D/g, ''));
+  }
   // Dictated numbers: "two three nine five five five zero one eight eight"
-  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])(?:(?:${NUMBER_WORDS})(?:[\\s,.-]+|(?![\\p{L}]))){7,12}`, 'giu'))) {
+  for (const m of text.matchAll(new RegExp(`(?<![\\p{L}])(?:(?:${NUMBER_WORDS})(?:[\\s,.-]+(?:(?:dash|hyphen)[\\s,.-]+)?|(?![\\p{L}]))){7,12}`, 'giu'))) {
     const body = m[0].replace(/[\s,.-]+$/, '');
-    const words = body.toLowerCase().split(/[\s,.-]+/);
+    const words = body.toLowerCase().split(/[\s,.-]+/).filter((w) => w !== 'dash' && w !== 'hyphen');
     if (words.length < 7) continue;
     const type: EntityType = words.length === 10 || words.length === 11 ? 'PHONE' : words.length === 9 ? 'SSN' : 'ACCOUNT';
     push(m.index!, m.index! + body.length, type, 0.75, 'Digits spoken as words', type + ':spoken:' + words.join(' '));
@@ -305,12 +313,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.7, 'Account number format (digits, hyphen, longer digits)', 'ACCOUNT:' + digitsOnly(m[0]));
   }
   // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
-  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity)(?:[ \t]+(?:no\.?|number|num\.?|id))?[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
+  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client)(?:[ \t]+(?:no\.?|number|num\.?|id|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
   for (const m of text.matchAll(LABELED_ID)) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
-    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : 'ACCOUNT';
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' ? 'CLIENTID' : 'ACCOUNT';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
   }
@@ -347,6 +355,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     const start = m.index! + m[0].length - m[1].length;
     push(start, start + m[1].length, 'PIN', 0.85, 'Digits after the word PIN', 'PIN:' + m[1]);
   }
+  // A VIN after its own label is masked whatever its check digit says; a person may have mistyped it.
+  for (const m of text.matchAll(/\bVIN\b[ \t]*(?:#|no\.?|number)?[ \t]*[:#]?[ \t]*([A-HJ-NPR-Z0-9]{17})(?![A-Za-z0-9])/gi)) {
+    if (!/\d/.test(m[1]) || !/[A-Za-z]/.test(m[1])) continue;
+    const start = m.index! + m[0].length - 17;
+    push(start, start + 17, 'VIN', 0.88, 'Vehicle identification number after the word VIN', 'VIN:' + m[1].toUpperCase());
+  }
   // Vehicle identification numbers: seventeen characters with a passing check digit.
   for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Za-z0-9])/g)) {
     if (/\d/.test(m[0]) && /[A-Z]/.test(m[0]) && vinOk(m[0])) push(m.index!, m.index! + 17, 'VIN', 0.9, 'Vehicle identification number with a valid check digit', 'VIN:' + m[0]);
@@ -378,6 +392,11 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(m.index!, m.index! + m[0].length, 'EMAIL', 0.8, 'Email address spelled out', 'EMAIL:spoken:' + m[0].toLowerCase().replace(/\s+/g, ' '));
   }
 
+  // An email read aloud in whole words: "marcia dot delaney at example dot net".
+  for (const m of text.matchAll(/(?<![\p{L}\d])[a-z0-9]+(?:[ \t]+(?:dot|underscore|dash)[ \t]+[a-z0-9]+)+[ \t]+at[ \t]+[a-z0-9]+(?:[ \t]+dot[ \t]+[a-z0-9]+)*[ \t]+dot[ \t]+(?:com|net|org|edu|gov|io|us|co|biz|info)(?![\p{L}])/giu)) {
+    push(m.index!, m.index! + m[0].length, 'EMAIL', 0.9, 'Email address read aloud', 'EMAIL:spoken:' + m[0].toLowerCase().replace(/\s+/g, ' '));
+  }
+
   // Passwords and keys, wallets, other countries' numbers, IP addresses and links with secrets.
   out.push(...detectExtra(text));
 
@@ -386,11 +405,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   for (let i = 0; i < addr.length - 1; i++) {
     const a = addr[i];
     const b = addr[i + 1];
-    if ((a.reason !== 'Street address' && a.reason !== 'PO Box') || b.reason !== 'City, state and ZIP' || b.start < a.end) continue;
+    if ((a.reason !== 'Street address' && a.reason !== 'PO Box') || (b.reason !== 'City, state and ZIP' && b.reason !== 'UK postcode') || b.start < a.end) continue;
     const gap = text.slice(a.end, b.start);
     if (gap.length > 40 || !/^[,\s]*(?:[\p{Lu}][\p{L}.'\u2019-]*[ \t]*){0,3},?[ \t]*$/u.test(gap)) continue;
     a.end = b.end;
-    a.reason = a.reason === 'PO Box' ? 'PO Box with city, state and ZIP' : 'Street address with city, state and ZIP';
+    a.reason = b.reason === 'UK postcode' ? 'Street address with town and postcode' : a.reason === 'PO Box' ? 'PO Box with city, state and ZIP' : 'Street address with city, state and ZIP';
+    if (b.reason === 'UK postcode') { const tail = /^,?[ \t]*(?:United Kingdom|U\.K\.|UK|England|Scotland|Wales|Northern Ireland)\b/.exec(text.slice(a.end)); if (tail) a.end += tail[0].length; }
     a.entityKey = 'ADDRESS:' + text.slice(a.start, a.end).toLowerCase().replace(/\s+/g, ' ');
     out.splice(out.indexOf(b), 1);
   }

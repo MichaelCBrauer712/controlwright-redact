@@ -101,7 +101,7 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   }
 
   // Phrases that introduce a person: "Spoke with", "Met with", "Call with", "Prepared for"
-  const phrase = /\b(?:spoke\s+(?:with|to)|met\s+with|meeting\s+with|call\s+with|talked\s+(?:to|with)|prepared\s+for|c\/o|per|emailed|called|texted)\s+$/i;
+  const phrase = /\b(?:spoke\s+(?:with|to)|met\s+with|meeting\s+with|call\s+with|talked\s+(?:to|with)|prepared\s+for|c\/o|per|emailed|called|texted|(?:message|email|e-mail|letter|voicemail|text|note|request|reply|response|call)s?\s+from)\s+$/i;
   for (let i = 0; i < tokens.length; i++) {
     if (taken[i]) continue;
     const t = tokens[i];
@@ -227,6 +227,18 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     const after = next && /^[ \t]+$/.test(text.slice(t.end, next.start)) ? next : null;
     if (after && NAME_VERBS.has(after.fold) && !taken[i + 1]) push(i, i, 0.66, 'context', 'First name before a verb');
     else if (handover.test(text.slice(Math.max(0, t.start - 14), t.start))) push(i, i, 0.66, 'context', 'First name after a handing over word');
+  }
+
+  // Notes typed in lower case: "deb says ramon already took the lump sum". A known first name, a plain verb and a clause start before it.
+  const LOWER_VERBS = new Set(['says', 'said', 'wants', 'wanted', 'asked', 'asks', 'mentioned', 'emailed', 'texted', 'replied', 'confirmed', 'prefers', 'thinks', 'agreed', 'wrote', 'told']);
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const t = tokens[i];
+    if (taken[i] || taken[i + 1] || t.shape !== 'lower' || t.fold.length < 3 || !FIRST_NAMES.has(t.fold) || COMMON_WORDS.has(t.fold) || isOrgWord(t.fold) || isFirmWord(t.fold)) continue;
+    const next = tokens[i + 1];
+    if (!LOWER_VERBS.has(next.fold) || !/^[ \t]+$/.test(text.slice(t.end, next.start))) continue;
+    const before = text.slice(Math.max(0, t.start - 6), t.start);
+    if (!(t.start === 0 || /(?:^|[\n.!?;,]|[-*•])[ \t]*$/.test(before) || /\b(?:and|but|so|then)[ \t]+$/i.test(before))) continue;
+    push(i, i, 0.62, 'context', 'First name typed in lower case before a verb');
   }
 
   // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"

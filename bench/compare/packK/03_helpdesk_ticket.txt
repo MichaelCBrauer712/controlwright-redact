@@ -1,0 +1,14 @@
+Ticket {{INC0048213}}   Priority 2   Category: access / remote
+
+Requester: [[Rashida Greenleaf|NAME]], operations analyst, reachable at [[rashida.greenleaf@meridiancap.example|CONTACT]]. Her manager is [[Alistair Penhallow|NAME]].
+
+Summary: Rashida cannot reach the shared reporting drive from her laptop (wks-nap-0412) when on the home VPN. From the office she maps it fine. The drive lives on [[fs02.corp.meridiancap.example|NET]] and her laptop was getting [[10.40.18.77|NET]] over the tunnel.
+
+Tried so far:
+- Reset the cached credentials. No change.
+- Confirmed the {{Windows 11}} patch level is current. The fix for {{CVE-2026-1182}} was applied last week.
+- Issued a temporary password, which is [[Harbor-Quill-8842|SECRET]], to be changed at first sign in. Her MFA backup code is [[7391-2284-6650|SECRET]] if the phone is lost.
+
+Customer note: she is on a call with a client at 3 and needs this working before then. I told her the earliest I can get the firewall team is tomorrow morning. Her desk line is [[(941) 555-0107|CONTACT]].
+
+Resolution (pending): firewall rule for the split tunnel, owner {{Network Engineering}}.

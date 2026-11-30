@@ -1,0 +1,9 @@
+Weekly note to clients, November 18
+
+The {{Federal Reserve}} held rates at its last meeting and the ten year {{Treasury}} yield ended the week near 4.2 percent. {{AAPL}} and {{MSFT}} led large cap tech higher, while {{XOM}} lagged as crude slipped. Our model portfolios did not trade this week. The {{Vanguard}} bond fund and the {{iShares}} short duration fund stayed within target.
+
+For reference, the {{Treasury}} note we hold for the ladder is CUSIP {{912828ZT6}}. Our compliance questions line is {{1-800-555-0100}} and the support site is {{https://support.harborline.example/help}}.
+
+If you recently received a request to update wire instructions, please call us at the number on your statement before acting. One client forwarded us a suspicious message from [[Winifred Aldous|NAME]] asking for a change to her payee, and we sent it to the security team under ticket {{CHG0022040}}.
+
+Form ADV Part 2A is available on request. Past performance does not guarantee future results.

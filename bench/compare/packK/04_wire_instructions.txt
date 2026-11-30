@@ -1,0 +1,17 @@
+From: [[Barnaby Strickland|NAME]]
+To: Wire desk
+Re: international wire request for [[Barnaby|NAME]]'s purchase deposit
+
+Please send {{$48,250.00}} on {{December 3}} using the details below. This is the same beneficiary as the August wire.
+
+Beneficiary: [[Imogen Fairclough|NAME]]
+Address: [[14 Calder Mews, Harrogate HG1 2TR, United Kingdom|ADDR]]
+IBAN: [[GB82 WEST 1234 5698 7654 32|ACCT]]
+SWIFT/BIC: [[WESTGB2L|ACCT]]
+Receiving bank: {{Westminster Retail Bank}}
+Contact at the beneficiary for any questions: [[+44 1423 555 0186|CONTACT]]
+
+Funds come out of my checking at {{JPMorgan Chase}}, account number [[8840 2271 55|ACCT]], routing [[021000021|ACCT]]. My customer ID with you is [[RC-20931|ID]].
+
+Barnaby
+(address on file: [[403 Seagrape Lane, Vero Beach, FL 32963|ADDR]])

@@ -54,3 +54,32 @@ describe('name memory links a lone surname to the person found earlier', () => {
     expect(b).toBe('[NAME_1] called again. Dear Mr. [NAME_1_LAST], thanks.');
   });
 });
+
+describe('names typed the way people take notes', () => {
+  it('finds a lower case first name after a family word, and the same name later in any case', async () => {
+    const { s, out } = await mask('met with her and her husband ramon today. ramon was quiet. Ramon hasnt decided.');
+    expect(out).not.toMatch(/ramon/i);
+    expect(s.restore(out).text).toBe('met with her and her husband ramon today. ramon was quiet. Ramon hasnt decided.');
+  });
+  it('masks a lower case first name before a plain verb at the start of a clause, and a nickname of a name found earlier', async () => {
+    const a = await mask('notes. deb says the lump sum is fine.');
+    expect(a.out).not.toMatch(/deb/i);
+    const b = await mask('Deborah Quillfeather turns 60 in March. deb says the lump sum is fine.');
+    expect(b.out).not.toMatch(/deb/i);
+    expect(b.s.restore(b.out).text).toBe('Deborah Quillfeather turns 60 in March. deb says the lump sum is fine.');
+  });
+  it('does not take an ordinary lower case word for a name', async () => {
+    const { out } = await mask('the plan says the lump sum is fine, and will says nothing else.');
+    expect(out).toBe('the plan says the lump sum is fine, and will says nothing else.');
+  });
+  it('finds a person after "message from" and a given name in front of a surname found earlier', async () => {
+    const a = await mask('One client forwarded a suspicious message from Winifred Aldous about her payee.');
+    expect(a.out).not.toMatch(/Winifred|Aldous/);
+    const b = await mask('Spoke with Robert Hendricks today. A gift comes from Soon-Ok Hendricks, his mother.');
+    expect(b.out).not.toMatch(/Soon|Hendricks/);
+    expect(b.s.restore(b.out).text).toBe('Spoke with Robert Hendricks today. A gift comes from Soon-Ok Hendricks, his mother.');
+    const c = await mask('Spoke with Robert Hendricks today. Call Hendricks back. Dear Hendricks, thanks.');
+    expect(c.out).toMatch(/Call/);
+    expect(c.out).toMatch(/Dear/);
+  });
+});

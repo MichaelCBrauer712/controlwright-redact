@@ -1,0 +1,20 @@
+Subject: Okonkwo revocable trust, funding schedule and what the bank needs
+
+Priscilla,
+
+I spoke with [[Mr. Okonkwo|NAME|okonkwo]] this morning and he is ready to move on the funding before year end. [[Chidi Okonkwo|NAME]] (born [[3/9/1961|DATE]]) and his wife [[Ngozi|NAME]] named their daughter [[Adaeze|NAME]] and their son [[Emeka Okonkwo|NAME]] as successor trustees, in that order.
+
+The trust has its own tax ID now: [[84-3392017|ID]]. The retitled brokerage account will carry that number instead of Chidi's SSN, which is [[529-80-1146|SSN]] for the old account only. Please do not put his SSN on the new application.
+
+Where they live, for the deed and the homestead paperwork: [[1186 Pelican Bay Drive, Unit 4C, Naples, FL 34108|ADDR]]. The best phone is [[239-555-0148 ext. 214|CONTACT]] during the day, and his assistant reads the mailbox at [[c.okonkwo@okonkwo-holdings.example|CONTACT]].
+
+Open items on our side:
+1. The {{Schwab}} transfer form still needs the medallion stamp.
+2. The {{Vanguard}} rollover is waiting on the 5498 for 2025.
+3. {{Coastal Estate Law Group}} will send the signed assignment of tangible property next Tuesday.
+
+Our compliance team asks that anything with the trust EIN goes through the secure portal, not this thread. Questions go to the main office at {{1-800-555-0100}}.
+
+Best,
+[[Beatrix Halvorsen|NAME]], Esq.
+{{Coastal Estate Law Group}}

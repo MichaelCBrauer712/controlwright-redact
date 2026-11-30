@@ -1,0 +1,13 @@
+Loan summary for underwriting, file {{LN-2026-4410}}
+
+Borrowers: [[Jun-ho Baek|NAME]] and [[Carolina Vance-Baek|NAME]]. Mr. Baek, born [[04/17/1988|DATE]], SSN [[601-33-2958|SSN]]. Mrs. Vance-Baek, born [[11/02/1990|DATE]], SSN [[612-45-0173|SSN]].
+
+Subject property: [[88 Alder Court, Unit B, Tampa, FL 33606|ADDR]]. They have lived there for two years. The prior address was [[1740 Magnolia Ridge Road, Savannah, GA 31406|ADDR]].
+
+Loan # [[0419883302|ID]]. Purchase price {{$612,000}}, down payment {{$122,400}}, rate lock {{6.375 percent}}. A gift of {{$40,000}} comes from [[Soon-Ok Baek|NAME]], Jun-ho's mother, and the gift letter is signed.
+
+Employment: Jun-ho is a controller, base {{$142,500}}. Carolina is a nurse practitioner, base {{$128,000}}. VOEs are done for both.
+
+Contacts: Jun-ho [[813-555-0164|CONTACT]], Carolina [[813-555-0165|CONTACT]], joint email [[baek.vance@example.com|CONTACT]].
+
+Open: bank statement from the account ending in the savings at {{Bank of America}} shows a $9,800 deposit on 10/5 that needs a letter of explanation. Title company is {{Suncoast Title}}, closing set for {{December 19}}.

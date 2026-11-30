@@ -1,0 +1,5 @@
+Voicemail transcript, front desk line, received 4:12 pm
+
+"Hi, this is [[marcia delaney|NAME]], that is d e l a n e y, calling for my advisor. I need the wire for the roof to go out tomorrow if you can. My account number is [[four four one seven, dash, eight eight two six|SPOKEN]] and the last time I gave you my social it was [[five oh eight, four four, two nine one three|SPOKEN]] so you should have it. I am at the house on [[eleven forty two Pine Hollow Road|SPOKEN]] in Bonita Springs, you can send the confirmation to my email which is [[marcia dot delaney at example dot net|SPOKEN]]. You can reach me back on [[two three nine, five five five, oh one four seven|SPOKEN]]. Thank you so much. Bye."
+
+Front desk note: callback logged, passed to {{Priority Wires}} queue. Ticket {{INC0048301}}.

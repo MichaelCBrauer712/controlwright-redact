@@ -1,0 +1,22 @@
+{{Tamiami Family Law Center}}
+PRIVILEGED AND CONFIDENTIAL
+
+Re: Qualified domestic relations order for the {{Meridian Industries}} 401(k) Plan
+Participant: [[Lucas A. Ferreira|NAME|lucas,ferreira]]
+Alternate payee: [[Odalys Brandt-Ferreira|NAME|odalys,brandt,ferreira]]
+
+To the Plan Administrator:
+
+This office represents [[Ms. Brandt-Ferreira|NAME|brandt,ferreira]] in the dissolution of her marriage to Mr. Ferreira. We are asking for your model order language and a review of the enclosed draft.
+
+The participant's Social Security number is [[601-44-9072|SSN]] and his date of birth is [[November 2, 1974|DATE]]. His participant ID in your system is [[MR-7730418|ID]]. The alternate payee's Social Security number is [[588-13-2096|SSN]] and she now lives at [[44 Chesterfield Lane, Apt 2B, Bonita Springs, FL 34135|ADDR]].
+
+Under the marital settlement agreement the alternate payee receives 50 percent of the marital portion of the account balance, measured from the date of marriage through the valuation date, with gains and losses. The order is intended to qualify under {{Section 414(p)}} of the {{Internal Revenue Code}} and {{ERISA}}. The two minor children, [[Mateo|NAME]] and [[Sienna|NAME]], are not payees but remain the contingent beneficiaries of whatever balance stays in the account.
+
+Mr. Ferreira is represented by [[Thaddeus P. Oyelaran III|NAME|thaddeus,oyelaran]] of {{Pike and Strand LLP}}. Please copy him on any determination letter.
+
+Send the draft order and your model language to me at [[grw@tamiamifamilylaw.example|CONTACT]], or call me on [[(239) 555-0166|CONTACT]] if the plan wants a call before it will review a draft.
+
+Sincerely,
+
+[[Gideon Rao-Whitfield|NAME|gideon,rao,whitfield]], Esq.

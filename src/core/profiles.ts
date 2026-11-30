@@ -39,10 +39,10 @@ const GAP = String.raw`[ \t]*`;
  * A bare label with nothing after it ("policy 2024") is not enough unless `bare` is set.
  */
 function after(labels: string, bare = false): string {
-  // "policy number is 123" and "policy: 123" count. "the file is 2024" does not, because "is" alone is not a separator.
-  const full = String.raw`(?:${NUMW}${GAP}(?:[:#=]|is|was)?|[:#=])`;
+  // "policy number is 123", "employee ID as E-204471" and "policy: 123" count. "the file is 2024" does not, because "is" alone is not a separator.
+  const full = String.raw`(?:${NUMW}${GAP}(?:[:#=]|is|was|as)?|[:#=])`;
   // A label that is unmistakable may sit right before the value, or after a comma: "PIN, 771206".
-  const tail = bare ? String.raw`(?:${NUMW}${GAP}(?:[:#=,]|is|was)?|[:#=,])?` : full;
+  const tail = bare ? String.raw`(?:${NUMW}${GAP}(?:[:#=,]|is|was|as)?|[:#=,])?` : full;
   return String.raw`(?<=\b(?:${labels})\b${GAP}(?:\([^)\n]{1,15}\)${GAP})?${tail}${GAP})`;
 }
 

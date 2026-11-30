@@ -1,0 +1,21 @@
+LIFE INSURANCE APPLICATION, SUMMARY SHEET (PART A)
+
+Proposed insured:      [[Hartwell, Eleanor M.|NAME|hartwell,eleanor]]
+Date of birth:         [[04/17/1968|DATE]]
+SSN:                   [[274-60-3315|SSN]]
+Home address:          [[310 Gulf Shore Blvd N, Naples, FL 34102|ADDR]]
+Cell phone:            [[239-555-0182|CONTACT]]
+Occupation:            {{Pediatric nurse practitioner}}
+Policy owner:          [[Hartwell Family Trust|NAME|hartwell]] dated 2/5/2019
+Trustee:               [[Raymond Hartwell|NAME]]
+
+Coverage requested:    {{Term 20}}, {{$750,000}}
+Existing coverage:     policy number [[LF-20931877|ID]] with {{Northwind Mutual}}
+Premium draft account: [[7710 2284 0035|ACCT]]
+
+BENEFICIARIES
+Primary      [[Raymond Hartwell|NAME]]                 Spouse      60%
+Primary      [[Priya Hartwell-Nair|NAME|priya,hartwell,nair]]   Daughter    40%
+Contingent   The trust named above
+
+The proposed insured told the agent, [[Calista Morrow|NAME]], that she has never used tobacco and that her father, who was born in 1939, died of a stroke at 71. The agent will send the medical exam order to the insured's home. The insured asked that all calls go to her cell and not to the office.

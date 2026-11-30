@@ -228,6 +228,25 @@ function detectSecrets(text: string, push: Push): void {
     const at = m.index! + m[0].lastIndexOf(v);
     push(at, at + v.length, 'SECRET', 0.9, 'Quoted value after a password label', 'SECRET:' + v);
   }
+  // A security question and its answer: "what is your mother's maiden name?" then "Truscott" on the next line, or "first pet: Biscuit".
+  const QUESTION = String.raw`(?:mother['’]?s[ \t]+maiden[ \t]+name|maiden[ \t]+name|first[ \t]+pet(?:['’]s[ \t]+name)?|name[ \t]+of[ \t]+your[ \t]+(?:first[ \t]+)?pet|pet['’]s[ \t]+name|first[ \t]+car|first[ \t]+(?:school|employer|boss|teacher)|street[ \t]+(?:you[ \t]+)?grew[ \t]+up[ \t]+on|city[ \t]+(?:you[ \t]+were[ \t]+)?born[ \t]+in|favou?rite[ \t]+(?:teacher|book|movie|food|color|colour)|childhood[ \t]+(?:nickname|best[ \t]+friend|street)|security[ \t]+question)`;
+  const NOT_AN_ANSWER = new Set(['i', 'my', 'it', 'the', 'we', 'no', 'yes', 'sorry', 'ok', 'okay', 'hold', 'one', 'let', 'sure', 'thanks', 'thank', 'hi', 'hello', 'please', 'what', 'why', 'how', 'can', 'could', 'do', 'did', 'is', 'are', 'was', 'sir', 'that', 'this', 'there', 'not', 'and', 'but', 'a', 'an', 'of', 'for', 'to', 'in', 'on', 'at']);
+  for (const m of text.matchAll(new RegExp(String.raw`^[^\n]*${QUESTION}[^\n]*\?[ \t]*\r?\n((?:\[[^\]\n]{1,12}\][ \t]*)?(?:[\p{L}][\p{L} .'’-]{0,24}:[ \t]*)?)([\p{L}\d][\p{L}\d'’ -]{1,38}[\p{L}\d])\.?[ \t]*(?=\r?\n|$)`, 'gimu'))) {
+    const answer = m[2];
+    const words = answer.split(/[ \t]+/);
+    if (words.length > 3 || NOT_AN_ANSWER.has(words[0].toLowerCase())) continue;
+    if (words.length === 1 && (COMMON_WORDS.has(answer.toLowerCase()) || NOT_A_VALUE.has(answer.toLowerCase()))) continue;
+    const at = m.index! + m[0].lastIndexOf(answer);
+    push(at, at + answer.length, 'SECRET', 0.82, 'Answer to a security question', 'SECRET:' + answer);
+  }
+  // "mother's maiden name is Truscott", "first pet: Biscuit": the question and the answer on one line.
+  const INLINE_QUESTION = QUESTION.replace('|maiden[ \\t]+name|', '|');
+  for (const m of text.matchAll(new RegExp(String.raw`(?<![\p{L}\p{N}])${INLINE_QUESTION}[ \t]*(?:[:=]|,?[ \t]+(?:is|was|=)[ \t]+)[ \t]*(\p{L}[\p{L}\d'’-]{2,24})(?![\p{L}\d])`, 'giu'))) {
+    const v = m[1];
+    if (NOT_A_VALUE.has(v.toLowerCase()) || NOT_AN_ANSWER.has(v.toLowerCase()) || COMMON_WORDS.has(v.toLowerCase())) continue;
+    const at = m.index! + m[0].length - v.length;
+    push(at, at + v.length, 'SECRET', 0.84, 'Answer to a security question', 'SECRET:' + v);
+  }
   // A recovery phrase: 12, 15, 18, 21 or 24 plain words after a label that says so.
   const phrase = /\b(?:recovery|seed|backup|mnemonic|secret)[ \t]+(?:phrase|words|seed)\b|\bmnemonic\b/gi;
   for (const m of text.matchAll(phrase)) {

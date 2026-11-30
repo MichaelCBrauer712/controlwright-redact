@@ -150,6 +150,7 @@ export const FIRST_NAMES: Set<string> = (() => {
 
 const COMMON_RAW = `
 the a an and or but if then so as at by for from in into of on onto to up with without about after before during over under between through
+later afterwards afterward meanwhile finally lastly thereafter soon sorry
 we you he she they it this that these those i me my our your his her their its us them him who whom whose which what when where why how
 is are was were be been being am do does did done have has had having will would should could can may might must shall
 not no yes also only just very more most less least much many some any all each every other another such same own than too
@@ -203,6 +204,10 @@ export const DEFAULT_ALLOWLIST: string[] = [
   'kayne anderson', 'hennessy funds', 'dreyfus', 'federated hermes', 'thornburg', 'putnam', 'calamos', 'artisan partners', 'harris associates',
   'morningstar', 'moody\'s', 'standard & poor\'s', 'dow jones', 'thomson reuters', 'robert half', 'jackson hewitt', 'h&r block', 'charles river',
   'fisher investments', 'edelman financial', 'hilliard lyons', 'schwab intelligent portfolios', 'vanguard total stock market',
+  // Places a name model tends to read as a person: resort towns, island and beach names, and cities with two words.
+  'jackson hole', 'naples', 'hilton head', 'hilton head island', 'fort myers', 'marco island', 'bonita springs', 'palm beach', 'west palm beach', 'boca raton', 'key west',
+  'cape coral', 'fort lauderdale', 'sarasota', 'tampa', 'myrtle beach', 'virginia beach', 'long island', 'cape cod', 'martha\'s vineyard', 'park city', 'santa fe', 'santa barbara',
+  'santa monica', 'san diego', 'san jose', 'san antonio', 'san francisco', 'los angeles', 'las vegas', 'new orleans', 'palo alto', 'menlo park', 'beverly hills', 'silicon valley',
   // Accounting, law and banking firms named after people.
   'grant thornton', 'thomas weisel', 'robert baird', 'alex brown', 'alex. brown', 'chase manhattan', 'stanley black & decker', 'stanley black and decker', 'morgan lewis', 'carter ledyard', 'baker tilly', 'sterne agee',
 ];
@@ -226,6 +231,12 @@ const FIRM_WORDS = set('capital partners industries group holdings fund funds ba
 /** Words that make a surname look like part of a company name rather than a person. */
 export function isFirmWord(foldedToken: string): boolean {
   return FIRM_WORDS.has(foldedToken);
+}
+
+const COMPANY_TAIL = set('title escrow mortgage lending realty realtors bank bancorp insurance assurance hospital clinic pharmacy securities financial investments advisors advisers management capital holdings industries associates');
+/** A word that, right after or at the end of a capitalised guess, says the guess is a company ("Gulfcoast Title", "Harbor Lending"). */
+export function isCompanyTail(foldedToken: string): boolean {
+  return COMPANY_TAIL.has(foldedToken);
 }
 
 export const US_STATES =

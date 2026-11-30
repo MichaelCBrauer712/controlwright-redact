@@ -1,0 +1,14 @@
+Support chat with {{Gulf Coast Community Bank}}, saved copy
+
+[09:41] Priyanka: Thanks for contacting support. My name is [[Priyanka|NAME]]. Who am I speaking with?
+[09:41] Customer: hi this is [[Wilhelmina Okafor-Banks|NAME|wilhelmina,okafor,banks]]. my debit card got declined at {{Publix}} this morning
+[09:42] Priyanka: Sorry about that, [[Wilhelmina|NAME]]. To verify you I need the last four of your SSN.
+[09:43] Customer: [[5518|SSN]]
+[09:44] Priyanka: Thank you. I see a hold from a fraud rule. Did you move recently? I show your address as [[2290 Orange Blossom Drive, Naples, FL 34109|ADDR]].
+[09:44] Customer: yes. new one is [[18 Heron Walk, Unit 12, Bonita Springs, FL 34134|ADDR]] and my cell is [[239-555-0133|CONTACT]]
+[09:46] Priyanka: I can update that. For the security question, what is your mother's maiden name?
+[09:46] Customer: [[Truscott|SECRET]]
+[09:47] Customer: please send the receipt to [[wokafor underscore banks at example dot org|CONTACT|wokafor]]
+[09:49] Priyanka: Done. Which account does your autopay come out of?
+[09:49] Customer: the checking, [[3300 5871 0462|ACCT]]
+[09:50] Priyanka: Got it. The hold will clear in about an hour and you can use {{Zelle}} again after that.

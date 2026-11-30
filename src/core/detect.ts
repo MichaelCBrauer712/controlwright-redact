@@ -1,4 +1,4 @@
-import { COMMON_WORDS, DEFAULT_ALLOWLIST, TITLING_ABBREV, givenNameForms, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
+import { COMMON_WORDS, DEFAULT_ALLOWLIST, FIRST_NAMES, TITLING_ABBREV, givenNameForms, isCompanyTail, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
 import { detectNames } from './names.js';
 import { fold } from './normalize.js';
 import { detectCustom, detectPatterns } from './patterns.js';
@@ -22,6 +22,18 @@ function allowRanges(text: string, ctx: DetectContext): Array<{ a: number; b: nu
     for (const m of lower.matchAll(re)) out.push({ a: m.index!, b: m.index! + m[0].length, len: phrase.length });
   }
   return out;
+}
+
+/** A guessed name that ends in a company word, or is followed by one ("Gulfcoast Title and Escrow"), is a company and not a person. */
+function dropCompanyGuesses(text: string, spans: Span[]): Span[] {
+  return spans.filter((s) => {
+    if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || s.source === 'column' || s.source === 'custom') return true;
+    const words = text.slice(s.start, s.end).toLowerCase().split(/[\s]+/);
+    const lastWord = words[words.length - 1].replace(/[^\p{L}]/gu, '');
+    if (words.length > 1 && isCompanyTail(lastWord)) return false;
+    const next = /^[ \t]+(\p{Lu}\p{L}*)/u.exec(text.slice(s.end, s.end + 24));
+    return !(next && isCompanyTail(next[1].toLowerCase()));
+  });
 }
 
 function applyAllowlist(text: string, spans: Span[], ctx: DetectContext, explicit: string[]): Span[] {
@@ -255,6 +267,36 @@ function snapHyphens(text: string, s: Span): void {
 }
 
 
+/** The name model sometimes runs a span across a full stop into the next sentence ("Rosalie Quigley-Thorpe. Anselm"). Cut it at the full stop. */
+function cutAcrossSentences(text: string, found: Span[]): Span[] {
+  const NOT_A_STOP = new Set(['jr', 'sr', 'st', 'mt', 'ft', 'dr', 'mr', 'mrs', 'ms', 'prof', 'rev', 'hon', 'atty', 'sen', 'rep', 'gen', 'col', 'capt', 'lt', 'sgt', 'esq', 'inc', 'ltd', 'co', 'corp', 'no', 'vs']);
+  const out: Span[] = [];
+  for (const s of found) {
+    if (s.type !== 'NAME' || s.source !== 'model') { out.push(s); continue; }
+    const slice = text.slice(s.start, s.end);
+    for (const m of slice.matchAll(/(\p{L}{3,})\.[ \t]+(?=\p{Lu})/gu)) {
+      if (NOT_A_STOP.has(m[1].toLowerCase()) || TITLING_ABBREV.has(m[1].toLowerCase())) continue;
+      s.end = s.start + m.index! + m[1].length;
+      s.entityKey = 'text:' + text.slice(s.start, s.end).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
+      break;
+    }
+    out.push(s);
+  }
+  return out;
+}
+
+/** A name followed by Jr., Sr., II, III or IV takes the suffix with it, so no stray "Sr." is left in the text. */
+function extendSuffixes(text: string, spans: Span[]): Span[] {
+  return spans.map((s, i) => {
+    if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual') return s;
+    const m = /^(?:,[ \t]*|[ \t]+)(?:(?:Jr|Sr)\b\.?|(?:II|III|IV)(?![\p{L}\d]))/u.exec(text.slice(s.end, s.end + 8));
+    if (!m) return s;
+    const end = s.end + m[0].length;
+    if (spans.some((x, j) => j !== i && x.start < end && s.end < x.end)) return s;
+    return { ...s, end };
+  });
+}
+
 /** The name model sometimes takes an account titling word ("FBO", "UTMA") for a name, alone or in front of a real one. */
 function dropTitlingWords(text: string, found: Span[]): Span[] {
   const out: Span[] = [];
@@ -308,6 +350,25 @@ function mergeWrappedNames(text: string, spans: Span[]): Span[] {
   return spans.filter((s) => !drop.has(s)).map((s) => grown.get(s) ?? s);
 }
 
+/** "Anselm and Rosalie Quigley-Thorpe": the first name before "and" belongs to the couple when a full name follows it. */
+function coupleFirstNames(text: string, spans: Span[], ctx: DetectContext, explicit: string[]): Span[] {
+  const found: Span[] = [];
+  for (const s of spans) {
+    if (s.type !== 'NAME' || (s.form && s.form !== 'full') || !/\s/.test(text.slice(s.start, s.end).trim())) continue;
+    const m = /(\p{Lu}[\p{L}'’-]{2,})[ \t]+(?:and|&)[ \t]+$/u.exec(text.slice(Math.max(0, s.start - 40), s.start));
+    if (!m) continue;
+    const start = s.start - m[0].length;
+    const end = start + m[1].length;
+    const f = fold(m[1]);
+    if (COMMON_WORDS.has(f) || isOrgWord(f) || isFirmWord(f) || isTitleWord(f) || isSuffixWord(f)) continue;
+    // "Bank of America and Jane Doe": the word is the end of a longer capitalised run or a phrase, not a first name.
+    if (/(?:\p{Lu}[\p{L}'’.-]*|of|for|the|de|van|von|der|la|le)[ \t]+$/u.test(text.slice(Math.max(0, start - 14), start))) continue;
+    if (spans.some((x) => x.start < end && start < x.end)) continue;
+    found.push({ start, end, type: 'NAME', source: 'context', confidence: 0.7, entityKey: 'text:' + m[1].toLowerCase(), form: 'full', reason: 'First name before "and" and a full name' });
+  }
+  return found.length ? applyAllowlist(text, found, ctx, explicit) : found;
+}
+
 export async function detect(text: string, opts: DetectOptions = {}): Promise<Span[]> {
   const threshold = opts.threshold ?? (opts.strict ? 0.3 : 0.5);
   const ctx: DetectContext = { allowlist: new Set([...DEFAULT_ALLOWLIST, ...(opts.allowlist ?? [])].map((p) => fold(p).replace(/\s+/g, ' ').trim())) };
@@ -320,7 +381,7 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   let nameModelRan = false;
   for (const d of opts.detectors ?? []) {
     if (d.guessesNames && (opts.idsOnly || opts.guessNames === false)) continue;
-    const found = dropTitlingWords(text, await d.detect(text, ctx));
+    const found = cutAcrossSentences(text, dropTitlingWords(text, await d.detect(text, ctx)));
     if (d.guessesNames) nameModelRan = true;
     for (const s of found) if (s.type === 'NAME') snapHyphens(text, s);
     modelSpans.push(...found.filter((s) => s.source === 'model'));
@@ -331,14 +392,21 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
     // A shape rule guess ("Two capitalised words after a word that introduces a person") is only trusted without the
     // model's agreement in strict mode. Standard mode asks the model, which keeps "to Internal Revenue Service" unmasked.
     for (const s of spans) {
-      if (s.weak && s.source !== 'gazetteer' && !modelSpans.some((m) => s.start < m.end && m.start < s.end)) s.confidence = Math.max(0, s.confidence - 0.2);
+      if (s.weak && s.source !== 'gazetteer' && !modelSpans.some((m) => s.start < m.end && m.start < s.end)) {
+        // A known first name leading the guess: the gazetteer would have trusted "Gordon Fairweather" at 0.55 had this rule not claimed the words first.
+        const first = fold(text.slice(s.start, s.end).split(/\s+/)[0]);
+        if (s.type === 'NAME' && FIRST_NAMES.has(first) && !COMMON_WORDS.has(first) && first.length >= 3) continue;
+        s.confidence = Math.max(0, s.confidence - 0.2);
+      }
     }
   }
   const kept = spans.filter((s) => s.confidence >= threshold);
-  const allowed = applyAllowlist(text, kept, ctx, opts.roster?.allow ?? []);
+  const allowed = applyAllowlist(text, dropCompanyGuesses(text, kept), ctx, opts.roster?.allow ?? []);
   const resolved = resolveOverlaps(allowed);
-  let result = mergeWrappedNames(text, resolved);
+  let result = mergeWrappedNames(text, extendSuffixes(text, resolved));
   if (!(opts.idsOnly || opts.guessNames === false)) {
+    const couples = coupleFirstNames(text, result, ctx, opts.roster?.allow ?? []);
+    if (couples.length) result = resolveOverlaps([...result, ...couples]);
     const again = nameMemory(text, result, ctx);
     if (again.length) result = mergeWrappedNames(text, resolveOverlaps([...result, ...again]));
   }

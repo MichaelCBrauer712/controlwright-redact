@@ -1,0 +1,25 @@
+From: [[Jacqueline Dunmore-Reyes|NAME|jacqueline,dunmore,reyes]] <[[jdunmore@dunmorecpa.example|CONTACT]]>
+Sent: Tuesday, January 13, 2026 4:02 PM
+To: [[Barnaby Quillfeather|NAME|barnaby,quillfeather]]
+Cc: [[Ottilie Quillfeather|NAME|ottilie,quillfeather]]; [[Dorothea Vance|NAME|dorothea,vance]]
+Subject: RE: FW: 1099-B and Form 8949, missing basis
+
+Barnaby,
+
+Two things before I can finish the return. First, the 1099-B from {{Charles Schwab}} shows the sale of {{2,000 shares}} but no basis, so I need the original purchase confirmations. Second, I need your daughter's details for the dependent worksheet: [[Fenella Quillfeather|NAME|fenella,quillfeather]], SSN [[388-71-5502|SSN]], born [[August 21, 2008|DATE]].
+
+For the balance due, please confirm the account for the direct debit. I have [[0031 8820 4417|ACCT]]. Your prior year adjusted gross income was {{$412,880}}, so the safe harbor is the lower of 100 percent of last year's tax or 90 percent of this year's.
+
+Dorothea will send the portal invitation. Jacqueline
+
+-----Original Message-----
+From: [[Barnaby Quillfeather|NAME|barnaby,quillfeather]]
+Sent: Monday, January 12, 2026 8:15 PM
+To: [[Jacqueline Dunmore-Reyes|NAME|jacqueline,dunmore,reyes]]
+Subject: FW: 1099-B
+
+Jacqueline, here is what I could find. The basis on the {{Zentra Systems}} shares was about {{$61 a share}} but I do not have the confirmations. The portal password is [[Marlin7Harbor!|SECRET]] if Dorothea needs to look. Ottilie says her passport number is [[C03910482|ID]] if the form needs it for the foreign account question.
+
+Barnaby
+
+{{IRS Circular 230}} notice: nothing in this message is intended as written tax advice that can be used to avoid penalties.

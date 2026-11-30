@@ -1,0 +1,19 @@
+SETTLEMENT STATEMENT, SUMMARY FOR THE FILE
+
+Buyers:            [[Anselm and Rosalie Quigley-Thorpe|NAME|anselm,rosalie,quigley,thorpe]]
+Seller:            [[Delphine Marchetti-Oyelowo|NAME|delphine,marchetti,oyelowo]]
+Property:          [[2275 Bayshore Terrace, Naples, FL 34112|ADDR]]
+Parcel ID:         [[00342160009|ID]]
+Loan No.:          [[0041-883-5520|ID]] with {{Seacoast Home Lending}}
+Contract price:    {{$845,000}}
+Earnest money:     {{$20,000}}, held by {{Gulfcoast Title and Escrow}}
+Closing date:      {{January 30, 2026}}
+
+The buyers, [[Mr. and Mrs. Quigley-Thorpe|NAME|quigley,thorpe]], asked that the deed be recorded in both names. The seller will leave the keys with [[Winston Achterberg|NAME|winston,achterberg]], the escrow officer, who can be reached at [[239-555-0119|CONTACT]].
+
+WIRE INSTRUCTIONS (verify by phone before sending)
+Account name:      Gulfcoast Title and Escrow trust account
+Account no.:       [[7734 0021 6658|ACCT]]
+Reference:         buyers' last name and the street number
+
+The buyers' cash to close is {{$212,455.18}}. If anything about the wire details changes by email, call the title office on the number above before sending money.

@@ -1,0 +1,19 @@
+Subject: Your equity summary and the exercise window
+
+Hi [[Tomasz|NAME]],
+
+Here is where your equity stands as of the end of the quarter. Our records show your employee ID as [[E-204471|ID]] and your home address as [[907 Lakewood Circle, Fort Myers, FL 33919|ADDR]]. Please tell us if either is wrong before the tax forms go out.
+
+Grant        Granted       Shares        Strike
+GR-90417     03/01/2023    {{4,800 shares}}   {{$14.20}}
+GR-91560     09/15/2024    {{2,500 shares}}   {{$22.85}}
+
+The first grant is fully vested. You have until the end of the exercise window to decide. If you exercise and sell, the proceeds can go to your brokerage account at {{Fidelity}}, account [[Z61-204477|ACCT]], or to your bank in Poland by wire, IBAN [[PL61 1090 1014 0000 0712 1981 2874|ID]].
+
+Your spouse [[Katarzyna|NAME]] is still listed as the beneficiary on the stock plan account. If that has changed, send us the new beneficiary form signed by both of you. [[Mr. Wieczorek|NAME|wieczorek]], this does not change your option terms.
+
+If you want to talk it through, I am at [[239-555-0147|CONTACT]] most afternoons.
+
+Thanks,
+[[Lindiwe Mthembu|NAME|lindiwe,mthembu]]
+Equity Administration

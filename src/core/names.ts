@@ -8,6 +8,8 @@ const NOT_A_PERSON = new Set(['driver', 'insured', 'owner', 'member', 'patient',
 const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
 /** Words that follow a profile label without being a person: "Patient ID", "Client No.". */
 const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list', 'claim', 'policy']);
+/** A plural family word, then maybe "are" or a colon: "the two minor children, " or "kids: ". */
+const KIN_PLURAL = /\b(?:children|kids|sons|daughters|grandchildren|grandkids|nephews|nieces|siblings|brothers|sisters|stepchildren|twins|triplets)(?:[ \t]+(?:are|were|named|called|include|including|being))?[ \t]*[,:]?[ \t]+$/i;
 const CORP_END = new Set(['llc', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'pllc', 'pc', 'pa', 'na', 'trust']);
 
 function nameLike(t: Token): boolean {
@@ -124,6 +126,8 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     const withInitial = !!ini && ini.initial && !taken[i + 2] && /^[ \t]+$/.test(text.slice(b.end, ini.start)) && a.shape === b.shape && b.fold.length >= 3;
     if (!FIRST_NAMES.has(b.fold) && !withInitial) continue;
     if (!/^,[ \t]+$/.test(text.slice(a.end, b.start))) continue;
+    // "the kids: Ava, Ben and Chloe" is a list of first names, not a surname and a first name.
+    if (KIN_PLURAL.test(text.slice(Math.max(0, a.start - 40), a.start))) continue;
     // "Sharon Kowalski, Amy Perez and Andrew Campbell" is a list of full names, not "Kowalski, Amy".
     const p = tokens[i - 1];
     if (p && (p.shape === 'title' || p.shape === 'upper') && !isTitleWord(p.fold) && /^[ \t]+$/.test(text.slice(p.end, a.start))) continue;
@@ -302,6 +306,54 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     const t = tokens[i];
     if (taken[i] || !lowerFirst(t)) continue;
     if (/(?:^|[\s,;])(?:cc|bcc)[ \t:]+$/i.test(text.slice(Math.max(0, t.start - 8), t.start))) push(i, i, 0.65, 'context', 'First name after cc');
+  }
+
+  // "my name is Priyanka", "call me Dana": the person says who they are. A known first name is enough after the weaker "I'm" and "this is".
+  const selfStrong = /\b(?:(?:my|his|her|their|our|your)[ \t]+(?:(?:first|last|full)[ \t]+)?name(?:['’]s|[ \t]+(?:is|was))|call[ \t]+me|i[ \t]+am[ \t]+called)[ \t]+$/i;
+  const selfWeak = /(?:^|[\s,.;:!?-])(?:i['’]m|i[ \t]+am|this[ \t]+is|it['’]s|speaking|name['’]s)[ \t]+$/i;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || t.initial || t.fold.length < 3) continue;
+    const lead = text.slice(Math.max(0, t.start - 22), t.start);
+    const strong = selfStrong.test(lead);
+    if (nameLike(t) && t.shape === 'title') {
+      if (!strong && !(selfWeak.test(lead) && FIRST_NAMES.has(t.fold))) continue;
+      const last = readName(text, tokens, i);
+      if (last < 0) continue;
+      push(i, last, strong ? 0.8 : 0.66, 'context', 'Name after a self introduction');
+    } else if (strong && lowerFirst(t)) {
+      push(i, i, 0.7, 'context', 'Name after a self introduction');
+    }
+  }
+
+  // A plural family word and a list of names: "the two minor children, Mateo and Sienna", "kids: Ava, Ben and Chloe".
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (taken[i] || t.shape !== 'title' || t.initial || t.fold.length < 3 || !nameLike(t) || isTitleWord(t.fold)) continue;
+    if (!KIN_PLURAL.test(text.slice(Math.max(0, t.start - 40), t.start))) continue;
+    let k = i;
+    for (let n = 0; n < 6 && k < tokens.length; n++) {
+      const cur = tokens[k];
+      if (taken[k] || cur.shape !== 'title' || cur.initial || !nameLike(cur) || isTitleWord(cur.fold)) break;
+      const end = readName(text, tokens, k, 2);
+      if (end < 0) break;
+      push(k, end, 0.68, 'context', 'Name in a list after a family word such as children');
+      // A joiner before the next name: ", " or " & " or " and " (with or without a comma).
+      const next = tokens[end + 1];
+      if (!next) break;
+      const gap = text.slice(tokens[end].end, next.start);
+      if (/^,[ \t]+$/.test(gap) || /^[ \t]+&[ \t]+$/.test(gap)) { k = end + 1; continue; }
+      if (next.fold === 'and' && /^,?[ \t]+$/.test(gap) && tokens[end + 2] && /^[ \t]+$/.test(text.slice(next.end, tokens[end + 2].start))) { k = end + 2; continue; }
+      break;
+    }
+  }
+
+  // "her maiden name was Brandt", "née Brandt": a maiden name is a family name.
+  for (const m of text.matchAll(/(?:\bmaiden[ \t]+name(?:[ \t]+(?:is|was)|[ \t]*[:=])[ \t]+|\bn[ée]e[ \t]+)(\p{Lu}[\p{L}'’-]{2,24})(?![\p{L}\d])/gu)) {
+    const at = m.index! + m[0].length - m[1].length;
+    const ti = tokens.findIndex((x) => x.start === at);
+    if (ti < 0 || taken[ti] || !nameLike(tokens[ti])) continue;
+    push(ti, ti, 0.72, 'context', 'Maiden name');
   }
 
   // A first name alone on a salutation line: "Mike,"

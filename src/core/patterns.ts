@@ -218,11 +218,18 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(m.index!, m.index! + m[0].length, 'ACCOUNT', labeledAcct ? 0.85 : 0.55, 'Long digit run that looks like an account number', 'ACCOUNT:' + m[0]);
   }
   // "SSN verified on the W-9, ends 6612": last four digits after an SSN or account label are personal data in any mode.
-  for (const m of text.matchAll(/\b(ssn|social(?:\s+security)?|tax\s*id|tin|acct|account|checking|savings|ira|roth|brokerage|debit|credit\s+card|card|visa|mastercard|amex|loan|mortgage|bank)\b[^\n.]{0,40}?\b(?:ending|ends|ended|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
+  for (const m of text.matchAll(/\b(ssn|social(?:\s+security)?|tax\s*id|tin|acct|account|checking|savings|ira|roth|brokerage|debit|credit\s+card|card|visa|mastercard|amex|loan|mortgage|bank)\b[^\n.]{0,40}?\b(?:ending|ends|ended|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of|is))?\s*:?\s*(\d{4})\b/gi)) {
     const d = m[2];
     const start = m.index! + m[0].length - 4;
     const isSsn = /^(?:ssn|social|tax|tin)/i.test(m[1]);
     push(start, start + 4, isSsn ? 'SSN' : 'ACCOUNT', 0.7, isSsn ? 'Last four of a Social Security number' : 'Last four digits of an account', (isSsn ? 'SSN4:' : 'ACCOUNT4:') + d);
+  }
+  // Chat: one line asks for the last four digits and the next line answers with just those four: "...the last four of your SSN." then "[09:43] Customer: 5518".
+  for (const m of text.matchAll(/^([^\n]*\blast[ \t]*(?:4|four)\b[^\n]*)\r?\n((?:\[[^\]\n]{1,12}\][ \t]*)?(?:\p{L}[\p{L} .'’-]{0,24}:[ \t]*)?)(\d{4})(?![\d\w-])/gimu)) {
+    const social = /\b(?:ssn|social|tax[ \t]*id|itin)\b/i.test(m[1]);
+    if (!social && !/\b(?:acct|account|card|checking|savings|ira|loan|routing)\b/i.test(m[1])) continue;
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, social ? 'SSN' : 'ACCOUNT', 0.8, 'Four digits that answer a question about the last four', (social ? 'SSN4:' : 'ACCOUNT4:') + m[3]);
   }
   if (opts.strict) {
     for (const m of text.matchAll(/(?:\bx{2,}|\*{2,}|•{2,}|\.{3})\s?-?(\d{4})\b|\b(?:ending|ends|last\s*(?:4|four)(?:\s*digits)?)(?:\s*(?:in|with|of))?\s*:?\s*(\d{4})\b/gi)) {
@@ -291,6 +298,14 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     const d = m.slice(1).join('');
     if (validSsn(d.slice(0, 3), d.slice(3, 5), d.slice(5))) push(m.index!, m.index! + m[0].length, 'SSN', 0.88, 'Social Security number with spaces between the digits', 'SSN:' + d);
   }
+  // "0031 8820 4417": twelve digits in three groups of four. Not a card (those are sixteen), so it is an account or a routing and account pair.
+  for (const m of text.matchAll(/(?<![\w$.,-])(?<!\d[ ])(\d{4})[ ](\d{4})[ ](\d{4})(?![\w,-]|\.\d|[ ]\d)/g)) {
+    if (/^(?:19|20)\d{2}$/.test(m[1]) && /^(?:19|20)\d{2}$/.test(m[2]) && /^(?:19|20)\d{2}$/.test(m[3])) continue;
+    const near = before(text, m.index!, 60);
+    const labeledAcct = ACCT_CTX.test(before(text, m.index!, 30)) || /(?:\baccount\b|\bacct\b|direct[ \t]+debit|checking|savings|wire|deposit)[^\n]{0,40}$/i.test(near);
+    if (!labeledAcct && SECURITY_ID_CTX.test(before(text, m.index!, 90))) continue;
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', labeledAcct ? 0.82 : 0.6, 'Account number in three groups of four digits', 'ACCOUNT:' + m[1] + m[2] + m[3]);
+  }
   // "IRA is 8841 2203": eight digits in two groups after an account word.
   for (const m of text.matchAll(/(?<![\w$.,-])(\d{4})[ ](\d{4})(?![\w.,-])/g)) {
     if (/^(?:19|20)\d{2}$/.test(m[1]) && /^(?:19|20)\d{2}$/.test(m[2])) continue;
@@ -316,12 +331,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.7, 'Account number format (digits, hyphen, longer digits)', 'ACCOUNT:' + digitsOnly(m[0]));
   }
   // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
-  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client)(?:[ \t]+(?:no\.?|number|num\.?|id|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
+  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee)(?:[ \t]+(?:no\.?|number|num\.?|id|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
   for (const m of text.matchAll(LABELED_ID)) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
-    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' ? 'CLIENTID' : 'ACCOUNT';
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' ? 'CLIENTID' : 'ACCOUNT';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
   }

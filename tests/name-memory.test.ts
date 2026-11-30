@@ -83,3 +83,57 @@ describe('names typed the way people take notes', () => {
     expect(c.out).toMatch(/Dear/);
   });
 });
+
+describe('trust and estate documents', () => {
+  it('keeps one person when a name is wrapped across a line end', async () => {
+    const text = 'Grantor: Margaret A. Thornberry. Trustee: Margaret A.\nThornberry. Dale Thornberry signed.';
+    const s = new Session();
+    s.settings.profiles = ['advisor', 'legal'] as any;
+    const out = (await s.scrubText(text)).text;
+    expect(out).not.toMatch(/Thornberry/);
+    // The wrapped name is one span tied to the grantor, not two new people.
+    expect(out).toMatch(/Trustee: \[NAME_1_V2\]\./);
+    expect(s.restore(out).text).toBe(text);
+  });
+
+  it('does not join two different people listed on neighbouring lines', async () => {
+    const text = 'Trustee: Margaret Thornberry\nSuccessor: Dale Hendricks\nWitness: Priya Raman-Okafor';
+    const { s, out } = await mask(text);
+    expect(out.split('\n')).toHaveLength(3);
+    expect(s.restore(out).text).toBe(text);
+  });
+
+  it('does not take FBO or UTMA for a name when the name model says so', async () => {
+    const s = new Session();
+    s.detectors = [
+      {
+        name: 'fake model',
+        guessesNames: true,
+        async detect(text: string) {
+          const out = [] as any[];
+          for (const m of text.matchAll(/FBO|Tobias Thornberry/g)) {
+            out.push({ start: m.index!, end: m.index! + m[0].length, type: 'NAME', source: 'model', confidence: 0.9, entityKey: 'text:' + m[0].toLowerCase(), form: 'full', reason: 'Name model' });
+          }
+          return out;
+        },
+      } as any,
+    ];
+    const r = await s.scrubText('FBO Tobias Thornberry UTMA account number on file.');
+    expect(r.text).toMatch(/^FBO \[NAME_1\] UTMA/);
+    // A model span that runs "FBO Tobias Thornberry" together is trimmed to the person.
+    const t = new Session();
+    t.detectors = [
+      {
+        name: 'fake model',
+        guessesNames: true,
+        async detect(text: string) {
+          const i = text.indexOf('FBO');
+          return [{ start: i, end: i + 'FBO Tobias Thornberry'.length, type: 'NAME', source: 'model', confidence: 0.9, entityKey: 'text:fbo tobias thornberry', form: 'full', reason: 'Name model' }] as any[];
+        },
+      } as any,
+    ];
+    const r2 = await t.scrubText('FBO Tobias Thornberry UTMA.');
+    expect(r2.text).toMatch(/^FBO \[NAME_1\] UTMA/);
+    expect(t.restore(r2.text).text).toBe('FBO Tobias Thornberry UTMA.');
+  });
+});

@@ -1,4 +1,4 @@
-import { COMMON_WORDS, DEFAULT_ALLOWLIST, givenNameForms, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
+import { COMMON_WORDS, DEFAULT_ALLOWLIST, TITLING_ABBREV, givenNameForms, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
 import { detectNames } from './names.js';
 import { fold } from './normalize.js';
 import { detectCustom, detectPatterns } from './patterns.js';
@@ -238,6 +238,58 @@ function snapHyphens(text: string, s: Span): void {
   s.entityKey = 'text:' + text.slice(a, b).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
 }
 
+
+/** The name model sometimes takes an account titling word ("FBO", "UTMA") for a name, alone or in front of a real one. */
+function dropTitlingWords(text: string, found: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const s of found) {
+    if (s.type !== 'NAME' || s.source !== 'model') { out.push(s); continue; }
+    let a = s.start;
+    for (;;) {
+      const m = /^[\p{L}]+/u.exec(text.slice(a, s.end));
+      if (!m || !TITLING_ABBREV.has(m[0].toLowerCase())) break;
+      a += m[0].length;
+      while (a < s.end && /[\s./]/.test(text[a])) a += 1;
+    }
+    if (a >= s.end) continue;
+    if (a !== s.start) {
+      s.start = a;
+      s.entityKey = 'text:' + text.slice(a, s.end).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
+    }
+    out.push(s);
+  }
+  return out;
+}
+
+/**
+ * A name broken by a line end ("Margaret A." then "Thornberry" on the next line, as in a typed or scanned trust) is one person.
+ * Two name spans on neighbouring lines are joined when the first ends in an initial, or when together they spell a full name
+ * already found in this text. Without this the two halves get their own numbers and no longer match the same person elsewhere.
+ */
+function mergeWrappedNames(text: string, spans: Span[]): Span[] {
+  const names = spans.filter((s) => s.type === 'NAME').sort((x, y) => x.start - y.start);
+  const known = new Set(names.map((s) => s.entityKey).filter(Boolean));
+  const drop = new Set<Span>();
+  const grown = new Map<Span, Span>();
+  for (let i = 0; i + 1 < names.length; i++) {
+    const a = names[i];
+    const b = names[i + 1];
+    if (drop.has(a) || drop.has(b)) continue;
+    if (['roster', 'manual', 'column', 'custom'].includes(a.source) || ['roster', 'manual', 'column', 'custom'].includes(b.source)) continue;
+    if (!/^[ \t]*\r?\n[ \t]*$/.test(text.slice(a.end, b.start))) continue;
+    const at = text.slice(a.start, a.end);
+    const bt = text.slice(b.start, b.end);
+    if (!/^\p{Lu}[\p{L}'\u2019-]+$/u.test(bt)) continue;
+    if (at.split(/\s+/).length > 3) continue;
+    const key = 'text:' + (at + ' ' + bt).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
+    if (!(/\p{Lu}\.$/u.test(at) || known.has(key))) continue;
+    drop.add(b);
+    grown.set(a, { ...a, end: b.end, entityKey: key, form: 'full', confidence: Math.max(a.confidence, b.confidence), reason: 'Name wrapped across a line end' });
+  }
+  if (drop.size === 0) return spans;
+  return spans.filter((s) => !drop.has(s)).map((s) => grown.get(s) ?? s);
+}
+
 export async function detect(text: string, opts: DetectOptions = {}): Promise<Span[]> {
   const threshold = opts.threshold ?? (opts.strict ? 0.3 : 0.5);
   const ctx: DetectContext = { allowlist: new Set([...DEFAULT_ALLOWLIST, ...(opts.allowlist ?? [])].map((p) => fold(p).replace(/\s+/g, ' ').trim())) };
@@ -250,7 +302,7 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   let nameModelRan = false;
   for (const d of opts.detectors ?? []) {
     if (d.guessesNames && (opts.idsOnly || opts.guessNames === false)) continue;
-    const found = await d.detect(text, ctx);
+    const found = dropTitlingWords(text, await d.detect(text, ctx));
     if (d.guessesNames) nameModelRan = true;
     for (const s of found) if (s.type === 'NAME') snapHyphens(text, s);
     modelSpans.push(...found.filter((s) => s.source === 'model'));
@@ -267,10 +319,10 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   const kept = spans.filter((s) => s.confidence >= threshold);
   const allowed = applyAllowlist(text, kept, ctx, opts.roster?.allow ?? []);
   const resolved = resolveOverlaps(allowed);
-  let result = resolved;
+  let result = mergeWrappedNames(text, resolved);
   if (!(opts.idsOnly || opts.guessNames === false)) {
     const again = nameMemory(text, result, ctx);
-    if (again.length) result = resolveOverlaps([...result, ...again]);
+    if (again.length) result = mergeWrappedNames(text, resolveOverlaps([...result, ...again]));
   }
   const repeats = valueMemory(text, result);
   return repeats.length ? resolveOverlaps([...result, ...repeats]) : result;

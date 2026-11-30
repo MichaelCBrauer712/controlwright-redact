@@ -180,7 +180,10 @@ here there now then still yet already again always never often sometimes
 valued customer member members user users guest guests
 q1 q2 q3 q4 fy cy ytd
 ssn dob ein tin itin aba acct pin cvv
+fbo utma ugma jtwros jtten ttee ttees itf tbe
 `;
+/** Account titling abbreviations ("FBO Tobias Thornberry", "UTMA"). The name model sometimes calls one of these a name. */
+export const TITLING_ABBREV: Set<string> = new Set(['fbo', 'utma', 'ugma', 'jtwros', 'jtten', 'ttee', 'ttees', 'itf', 'tbe']);
 export const COMMON_WORDS: Set<string> = set(COMMON_RAW);
 
 /** Institutions and products that look like names but are not people. Never masked by the guessing layers. */

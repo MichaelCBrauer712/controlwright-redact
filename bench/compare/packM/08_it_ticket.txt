@@ -1,0 +1,19 @@
+Ticket 48213: nightly reporting job fails after the move to the new subnet
+Opened by [[Tobias Wrenfield|NAME|tobias,wrenfield]], employee ID [[E-558201|ID]]
+Assigned to: [[Ingrid Solheim-Parker|NAME|ingrid,solheim,parker]]
+
+Summary
+The report server cannot reach the database since Tuesday. The app host is at [[10.44.18.203|NET]] and the database is at [[10.44.20.15|NET]]. The public address of the VPN endpoint is {{203.0.113.77}}.
+
+What I tried
+Restarted the {{Windows Server 2022}} host twice. Confirmed the {{PostgreSQL}} service is up. The connection string in the config is
+postgres://reports:[[Hv7-Zk29-qLm4-Wd81|SECRET]]@db.internal.example:5432/reports
+and I tested it from my laptop over the {{Cisco AnyConnect}} VPN, where it works.
+
+The service account for the backup is svc_backup and its password is [[Tr0ub4dor-harbor-3x|SECRET]]. I did not change it.
+
+The reporting tool token we use for the API is [[RpT7Hq2z91ZdLw5Ym0KxQe4n|SECRET]] and it is stored in the same file.
+
+Treasury also asked whether the test wallet [[0x71C7656EC7ab88b098defB751B7401B5f6d8976F|CRYPTO]] is still used by anyone. It is not mine.
+
+Please call me on [[239-555-0112|CONTACT]] if you need me to reproduce the error on the host. I am in the Naples office until 5.

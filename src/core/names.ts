@@ -17,7 +17,9 @@ function nameLike(t: Token): boolean {
 }
 
 function sameLine(text: string, a: Token, b: Token): boolean {
-  return /^[ \t]+$/.test(text.slice(a.end, b.start));
+  const gap = text.slice(a.end, b.start);
+  // Three spaces or a tab is a form column or a table cell, not the space inside a name: "Delphine Okonkwo-Reyes   Relationship: sister".
+  return /^[ \t]+$/.test(gap) && !/[ \t]{3,}|\t/.test(gap);
 }
 
 function readName(text: string, tokens: Token[], from: number, max = 3): number {
@@ -246,7 +248,7 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   }
 
   // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"
-  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
+  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter|assistant|secretary|receptionist|paralegal|nurse|colleague|coworker|co-worker|manager|supervisor|boss|bookkeeper|teacher|tutor|nanny|caregiver|realtor|landlord|tenant|representative|underwriter|adjuster)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
   // Form style labels: "Spouse Hoa", "Emergency contact: Margaret"
   const label = /\b(?:spouse|partner|emergency\s+contact|beneficiary|trustee|executor|guardian|co-?owner)(?:\s+name)?\s*[:\-]?\s+$/i;
   const lowerFirst = (t: Token) => t.shape === 'lower' && t.fold.length >= 3 && FIRST_NAMES.has(t.fold) && !COMMON_WORDS.has(t.fold);

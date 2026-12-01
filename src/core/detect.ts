@@ -108,6 +108,12 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
   type Seed = { key: string; form: 'first' | 'last' | 'full' } | null;
   /** Surnames held by more than one person found (a family). The bare word is still a name, but it is not linked to any one of them. */
   const sharedSurnames = new Set<string>();
+  const lastWordOf = (s: Span): string => {
+    const ws = (text.slice(s.start, s.end).match(/[\p{L}][\p{L}'’-]*/gu) ?? []).filter((w) => w.length >= 2 && !isTitleWord(fold(w)));
+    while (ws.length > 2 && isSuffixWord(fold(ws[ws.length - 1]))) ws.pop();
+    return ws.length ? fold(ws[ws.length - 1]) : '';
+  };
+  const strongLasts = new Set<string>(spans.filter((s) => s.type === 'NAME' && s.confidence >= 0.7).map(lastWordOf).filter((w) => w.length >= 4));
   /** Words that name a person already found. `minConfidence` decides which found names count as the source. */
   const buildSeeds = (minConfidence: number): Map<string, Seed> => {
     const seeds = new Map<string, Seed>();
@@ -130,7 +136,9 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
       }
     };
     for (const s of spans) {
-      if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey || s.confidence < minConfidence) continue;
+      if (s.type !== 'NAME' || s.source === 'roster' || s.source === 'manual' || !s.entityKey) continue;
+      // A guess ("Kofi Calloway-Nwosu", 0.55) whose surname a firm cue found elsewhere ("Mrs. Calloway-Nwosu") is as good as that cue for its given name.
+      if (s.confidence < minConfidence && !(minConfidence > 0 && s.confidence >= 0.5 && strongLasts.has(lastWordOf(s)))) continue;
       const words = (text.slice(s.start, s.end).match(/[\p{L}][\p{L}'\u2019-]*/gu) ?? []).filter((w) => w.length >= 2 && !isTitleWord(fold(w)));
       if (words.length === 1) {
         // A single name found because of a strong cue ("Dear Mr. Okafor", "her mother Thuy") is the same person when it comes up again.
@@ -273,6 +281,12 @@ function cutAcrossSentences(text: string, found: Span[]): Span[] {
   const out: Span[] = [];
   for (const s of found) {
     if (s.type !== 'NAME' || s.source !== 'model') { out.push(s); continue; }
+    // A form lays fields out in columns: "Name: Delphine Okonkwo-Reyes   Relationship: sister". A run of three spaces or a tab ends the name.
+    const gap = /[ \t]{3,}|\t/.exec(text.slice(s.start, s.end));
+    if (gap && gap.index > 0) {
+      s.end = s.start + gap.index;
+      s.entityKey = 'text:' + text.slice(s.start, s.end).toLowerCase().replace(/\s+/g, ' ').replace(/\./g, '');
+    }
     const slice = text.slice(s.start, s.end);
     for (const m of slice.matchAll(/(\p{L}{3,})\.[ \t]+(?=\p{Lu})/gu)) {
       if (NOT_A_STOP.has(m[1].toLowerCase()) || TITLING_ABBREV.has(m[1].toLowerCase())) continue;
@@ -407,8 +421,13 @@ export async function detect(text: string, opts: DetectOptions = {}): Promise<Sp
   if (!(opts.idsOnly || opts.guessNames === false)) {
     const couples = coupleFirstNames(text, result, ctx, opts.roster?.allow ?? []);
     if (couples.length) result = resolveOverlaps([...result, ...couples]);
-    const again = nameMemory(text, result, ctx);
-    if (again.length) result = mergeWrappedNames(text, resolveOverlaps([...result, ...again]));
+    // A name found by memory ("Zuri" in front of a surname seen earlier) is itself a source for the next pass, so the same first name
+    // is found again further down. Two extra passes are enough; each can only add words that have no span yet.
+    for (let pass = 0; pass < 3; pass++) {
+      const again = nameMemory(text, result, ctx);
+      if (!again.length) break;
+      result = mergeWrappedNames(text, resolveOverlaps([...result, ...again]));
+    }
   }
   const repeats = valueMemory(text, result);
   return repeats.length ? resolveOverlaps([...result, ...repeats]) : result;

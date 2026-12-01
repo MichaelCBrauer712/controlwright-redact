@@ -1,0 +1,51 @@
+{{Harborline Securities}}
+New Account Application: Joint Account with Rights of Survivorship
+
+Section 1. Account holders
+
+Primary holder: [[Corinne T. Vandermeer|NAME|corinne,vandermeer]]
+Date of birth: [[04/17/1969|DATE]]
+Social Security number: [[529-61-3380|SSN]]
+Home address: [[7741 Sabal Ridge Court, Naples, FL 34119|ADDR]]
+Mailing address: same as above
+Mobile phone: [[(239) 555-0148|CONTACT]]
+Email: [[corinne.vandermeer@example.net|CONTACT]]
+Employer: {{Gulf Pointe Orthopedics}}   Occupation: practice administrator
+
+Joint holder: [[Anders Vandermeer|NAME|anders,vandermeer]] (spouse)
+Date of birth: [[09/02/1967|DATE]]
+Social Security number: [[531-04-7725|SSN]]
+Employer: self employed   Occupation: marine surveyor
+
+Section 2. Trusted contact
+
+The firm may contact this person if we cannot reach you or if we suspect financial exploitation.
+Name: [[Delphine Okonkwo-Reyes|NAME|delphine,okonkwo,reyes]]   Relationship: sister in law
+Phone: [[239.555.0172|CONTACT]]
+
+Section 3. Funding
+
+Initial deposit by ACH from {{First Horizon Bank}}.
+Bank routing number: [[063100277|ACCT]]
+Checking account no. [[00718832649|ACCT]]
+Amount: $250,000.00
+Source of funds: sale of a rental property in {{Estero}} closed in October.
+
+Section 4. Investment profile
+
+Objective: growth and income. Risk tolerance: moderate. Time horizon: more than ten years.
+Net worth excluding primary residence: $1.8 million. Annual income: $310,000.
+Neither holder is a director or officer of a public company, and neither is employed by a broker dealer such as {{Morgan Stanley}} or {{Raymond James}}.
+
+Section 5. Firm use only
+
+Registered representative: [[Nathaniel Brightwater|NAME|nathaniel,brightwater]], CRD [[2874401|ID]]
+Account number assigned: [[HS-4471-9082|ACCT]]
+Supervisory review completed by the {{New Accounts Desk}}.
+
+Signatures
+
+I have read and agree to the terms of this application.
+
+[[Corinne T. Vandermeer|NAME|corinne,vandermeer]]   Date: 11/16/2026
+[[Anders Vandermeer|NAME|anders,vandermeer]]   Date: 11/16/2026

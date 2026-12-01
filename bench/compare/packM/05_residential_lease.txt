@@ -1,0 +1,29 @@
+RESIDENTIAL LEASE AGREEMENT
+
+This lease begins on December 1, 2026 and ends on November 30, 2027.
+
+Landlord: {{Wexford Hollow Holdings LLC}}
+Landlord's agent: [[Rosalind Achterberg|NAME|rosalind,achterberg]], [[(239) 555-0127|CONTACT]]
+
+Tenants: [[Dmitri Sokolovsky|NAME|dmitri,sokolovsky]] and [[Yevgenia Sokolovsky|NAME|yevgenia,sokolovsky]]
+Premises: [[2204 Palmetto Bay Circle, Unit 9, Naples, FL 34104|ADDR]]
+
+1. Rent. Rent is $2,850 per month, due on the first. A late fee of $75 applies after the fifth.
+
+2. Security deposit. The tenants will pay a security deposit of $2,850 by wire to the landlord's account at {{Regions Bank}}, account number [[000-2284771|ACCT]], routing number [[063104668|ACCT]]. Call the agent to confirm the instructions before you send any money.
+
+3. Tenant information. Dmitri's Florida driver license number is [[S253-410-77-310-0|ID]]. His employer, {{Gulf Coast Marine Supply}}, has confirmed his income. Yevgenia's cell phone is [[239-555-0166|CONTACT]].
+
+4. Emergency contact. If the tenants cannot be reached, the landlord may call [[Svetlana Marchetti|NAME|svetlana,marchetti]], Yevgenia's mother, at [[+1 305 555 0166|CONTACT]].
+
+5. Access. The door lock code is [[739-4851-26|SECRET]] until the tenants set their own. The community wifi is {{PalmettoBay Guest}} and the password is [[maple-river-lantern-42|SECRET]].
+
+6. Pets. One {{Labrador retriever}} is permitted with a pet deposit of $400.
+
+7. Law. This lease is governed by {{Chapter 83}} of the {{Florida Statutes}}.
+
+Signed:
+
+[[Dmitri Sokolovsky|NAME|dmitri,sokolovsky]]
+[[Yevgenia Sokolovsky|NAME|yevgenia,sokolovsky]]
+[[Rosalind Achterberg|NAME|rosalind,achterberg]] for the landlord

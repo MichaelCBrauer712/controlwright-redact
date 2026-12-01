@@ -1,0 +1,36 @@
+IN THE CIRCUIT COURT FOR {{COLLIER COUNTY}}, FLORIDA
+PROBATE DIVISION
+
+File No. [[2026-CP-001847|ID]]
+
+IN RE: ESTATE OF [[HAROLD WENDELL PRUITT|NAME|harold,wendell,pruitt]],
+Deceased.
+
+PETITION FOR ADMINISTRATION
+
+Petitioner, [[Margarethe Pruitt-Lindqvist|NAME|margarethe,pruitt,lindqvist]], alleges:
+
+1. Petitioner resides at [[3380 Whispering Pines Drive, Naples, FL 34116|ADDR]]. She is the daughter of the decedent and is qualified to act as personal representative under {{Section 733.302}} of the {{Florida Statutes}}.
+
+2. The decedent, whose Social Security number ends in [[2217|SSN]], died on [[September 14, 2026|DATE]]. His domicile at death was in {{Collier County}}, at [[815 Gordon Drive, Naples, FL 34102|ADDR]].
+
+3. The names, relationships and addresses of the persons interested in the estate are:
+
+   [[Margarethe Pruitt-Lindqvist|NAME|margarethe,pruitt,lindqvist]], daughter, address above
+   [[Thorvald Pruitt|NAME|thorvald,pruitt]], son, [[41 Alder Street, Savannah, GA 31401|ADDR]]
+   [[Imogen Pruitt Hale|NAME|imogen,pruitt,hale]], granddaughter, [[77 Cathedral Row, Charleston, SC 29401|ADDR]]
+
+4. The decedent left a will dated March 3, 2019, which is filed with this petition. It names Petitioner as personal representative and Thorvald as successor.
+
+5. The estimated value of the estate is $640,000, consisting of a homestead residence, a brokerage account at {{Charles Schwab}}, and a checking account at {{Bank of America}} ending in [[3318|ACCT]].
+
+WHEREFORE, Petitioner asks that this Court admit the will to probate and issue Letters of Administration to her.
+
+Respectfully submitted,
+
+[[Constance Abernathy-Ruiz|NAME|constance,abernathy,ruiz]], Esq.
+Florida Bar No. [[0098213|ID]]
+{{Abernathy Ruiz Law Group}}
+[[2200 Tamiami Trail North, Suite 410, Naples, FL 34103|ADDR]]
+Telephone [[(239) 555-0140|CONTACT]]
+Email [[cabernathy@arlawgroup.example|CONTACT]]

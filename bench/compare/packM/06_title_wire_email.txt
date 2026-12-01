@@ -1,0 +1,24 @@
+From: Gwendolyn Fairbanks-Nakamura <gfn@blueherontitle.example>
+To: Corinne Vandermeer <corinne.vandermeer@example.net>
+Subject: Wire instructions for closing at 18 Cormorant Way
+
+Hi Corinne,
+
+Thanks for your patience. Here are the wire instructions for the balance of $412,600.00 due at closing on Friday.
+
+Beneficiary: {{Blue Heron Title}} escrow account
+Bank: {{Truist}}
+ABA routing: [[061000104|ACCT]]
+Account number: [[1000227199|ACCT]]
+Reference: [[BH-26-1187|ID]]
+
+Please do not trust these instructions by email alone. Call me on [[239-555-0105|CONTACT]] before you send the wire and read me back the last four digits. Wire fraud against buyers is very common right now and we have seen fake messages that copy our logo.
+
+The property is at [[18 Cormorant Way, Naples, FL 34110|ADDR]] and the seller is [[Percival Underhill|NAME|percival,underhill]]. If Anders is signing for you, we need his driver license copy by Wednesday.
+
+Thank you,
+
+Gwendolyn Fairbanks-Nakamura
+Closing Coordinator, {{Blue Heron Title}}
+Direct: [[239.555.0150|CONTACT]]
+Office: 4400 Goodlette Road, Naples

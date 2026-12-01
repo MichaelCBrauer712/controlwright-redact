@@ -1,0 +1,26 @@
+{{St. Brendan's Preparatory School}}
+Office of the Business Manager
+
+November 12, 2026
+
+[[Mr. and Mrs. Idris Calloway-Nwosu|NAME|idris,calloway,nwosu]]
+[[1605 Banyan Lake Road|ADDR]]
+[[Isles of Capri, FL 34113|ADDR]]
+
+Re: Second semester tuition for [[Zuri Calloway-Nwosu|NAME|zuri,calloway,nwosu]] (Grade 7) and [[Kofi Calloway-Nwosu|NAME|kofi,calloway,nwosu]] (Grade 4)
+Student IDs: [[S-220418|ID]] and [[S-231907|ID]]
+
+Dear Mr. and Mrs. Calloway-Nwosu,
+
+Thank you for being part of our community this year. This letter is your statement for the second semester. The balance of $14,250.00 is due on December 1. After the {{Gordon Family Scholarship Fund}} award of $3,000 for Zuri, the amount owed is $11,250.00.
+
+You are enrolled in monthly payments through {{FACTS Tuition Management}}. Your autopay draws from the {{Fifth Third}} checking account ending in [[6029|ACCT]]. If you would rather pay by check, make it out to the school and put Zuri's student ID on the memo line.
+
+We also need an updated emergency contact for Kofi. Mrs. Calloway-Nwosu listed her mother, [[Adaeze Okeke|NAME|adaeze,okeke]], at [[(239) 555-0191|CONTACT]]. If that number has changed, please tell us.
+
+If you have questions about the statement, call [[Marguerite Dellacroix|NAME|marguerite,dellacroix]] in the business office at [[(239) 555-0119|CONTACT]] or write to [[mdellacroix@stbrendans.example|CONTACT]]. Our office is open weekdays from 8 a.m. to 4 p.m. during {{Thanksgiving}} week.
+
+With appreciation,
+
+[[Franklin T. Osgood-Hale|NAME|franklin,osgood,hale]]
+Business Manager

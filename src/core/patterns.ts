@@ -18,6 +18,8 @@ const BIRTH_WORD = /(?:\bdob\b|d\.o\.b|dates?\s+of\s+birth|birth\s*dates?|birthd
 const NUMBER_WORDS = 'zero|oh|one|two|three|four|five|six|seven|eight|nine';
 const DATE_WORDS = 'ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|january|february|march|april|may|june|july|august|september|october|november|december';
 const DOB_CTX = /(?:dob|d\.o\.b\.?|dates?\s+of\s+birth|birth\s*dates?|birthday|born(?:\s+on)?|b-day)[^\n\d]{0,15}$/i;
+// A date of death is as identifying as a birth date: "died on September 14, 2026", "date of death: 9/14/2026".
+const DOD_CTX = /\b(?:died|dies|passed\s+away|deceased|date\s+of\s+death|dod|d\.o\.d\.?)\b(?:\s+(?:on|in|is|was))?[^\n.;\d]{0,12}$/i;
 
 const EIN_PREFIXES = new Set(
   [
@@ -69,7 +71,7 @@ const MONTHS =
   '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
 const STRONG_SUFFIX =
-  'Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise';
+  'Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise|Row|Crossing';
 // Words that end a street name ("9 Sandpiper Cove") but also sit in the middle of one ("2815 Palm Ridge Blvd"): they count only when no ordinary suffix follows.
 const WEAK_SUFFIX = 'Cove|Hollow|Ridge|Bend|Landing|Alley|Plaza';
 const STREET_SUFFIX = `(?:${STRONG_SUFFIX}|(?:${WEAK_SUFFIX})(?![ \\t]+(?:${STRONG_SUFFIX})\\b))`;
@@ -191,12 +193,13 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
       const continuesBirthList = birthYear && startsLine && BIRTH_WORD.test(prevLine) && /(?:\d|\band|[,;&])\s*$/i.test(prevLine);
       const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion || continuesBirthList;
       if (dob) push(m.index!, m.index! + m[0].length, 'DOB', 0.92, 'Date after a birth date label', 'DOB:' + m[0]);
+      else if (DOD_CTX.test(before(text, m.index!))) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date of death', 'DATE:' + m[0]);
       else if (opts.maskAllDates) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date', 'DATE:' + m[0]);
     }
   }
 
   // Account numbers
-  const labeled = /\b(?:acct|account|a\/c|acc)\b\.?\s*(?:#|no\.?|number|num\.?|id)?\s*[:#]?\s*((?:[A-Z]{1,4}[ -]?)?\d[\d -]{3,20}\d|[A-Z]\d{2}-?\d{6})/gi;
+  const labeled = /\b(?:acct|account|a\/c|acc)\b\.?\s*(?:#|no\.?|number|num\.?|id)?(?:[ \t]+(?:assigned|issued|opened|on[ \t]+file))?\s*[:#]?\s*((?:[A-Z]{1,4}[ -]?)?\d[\d -]{3,20}\d|[A-Z]\d{2}-?\d{6})/gi;
   for (const m of text.matchAll(labeled)) {
     const v = m[1];
     const d = digitsOnly(v);
@@ -261,7 +264,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
 
   // Addresses
   const streetRe = new RegExp(
-    `(?<![\\w])(\\d{1,6})\\s+((?:(?:[NSEW]\\.?|North|South|East|West|N\\.?E\\.?|N\\.?W\\.?|S\\.?E\\.?|S\\.?W\\.?)\\s+)?(?:[\\p{L}0-9.'\\u2019-]+\\s+){1,4}?)${STREET_SUFFIX}\\b\\.?(?:,?\\s*(?:Apt|Unit|Suite|Ste|#)\\.?\\s*[\\w-]+)?`,
+    `(?<![\\w])(\\d{1,6})\\s+((?:(?:[NSEW]\\.?|North|South|East|West|N\\.?E\\.?|N\\.?W\\.?|S\\.?E\\.?|S\\.?W\\.?)\\s+)?(?:[\\p{L}0-9.'\\u2019-]+\\s+){1,4}?)${STREET_SUFFIX}\\b\\.?(?:[ \\t]+(?:North|South|East|West|Northeast|Northwest|Southeast|Southwest|NE|NW|SE|SW|N|S|E|W)\\b\\.?(?=[ \\t]*(?:[,;)\\n]|$|(?:Apt|Unit|Suite|Ste|#))))?(?:,?\\s*(?:Apt|Unit|Suite|Ste|#)\\.?\\s*[\\w-]+)?`,
     'giu',
   );
   // A number earlier on the line can open a match that fails the word check ("ORD-2026-771903 shipped to 1507 Whitcomb Street"), so a failed match
@@ -277,7 +280,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   for (const m of text.matchAll(/\bP\.?\s?O\.?\s?Box\s+\d+\b/gi)) {
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.85, 'PO Box', 'ADDRESS:' + m[0].toLowerCase());
   }
-  const stateZip = new RegExp(`(?:([\\p{Lu}][\\p{L}.'\\u2019-]+(?:\\s[\\p{Lu}][\\p{L}.'\\u2019-]+){0,2}),\\s*)?\\b(?:${US_STATES.split(' ').join('|')}|${US_STATE_NAMES})\\s+\\d{5}(?:-\\d{4})?\\b`, 'gu');
+  const stateZip = new RegExp(`(?:([\\p{Lu}][\\p{L}.'\\u2019-]+(?:[ \\t](?:(?:of|de|la|del|du|the)[ \\t])?[\\p{Lu}][\\p{L}.'\\u2019-]+){0,2}),\\s*)?\\b(?:${US_STATES.split(' ').join('|')}|${US_STATE_NAMES})\\s+\\d{5}(?:-\\d{4})?\\b`, 'gu');
   for (const m of text.matchAll(stateZip)) {
     // Skip a city that starts mid word, and avoid swallowing a street already caught.
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.8, 'City, state and ZIP', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
@@ -331,14 +334,45 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(m.index!, m.index! + m[0].length, 'ACCOUNT', 0.7, 'Account number format (digits, hyphen, longer digits)', 'ACCOUNT:' + digitsOnly(m[0]));
   }
   // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
-  const LABELED_ID = /\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee)(?:[ \t]+(?:no\.?|number|num\.?|id|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*((?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20})(?![A-Za-z0-9])/gi;
+  const ID_VALUE = String.raw`(?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20}`;
+  const LABELED_ID = new RegExp(String.raw`\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee|student)(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*(${ID_VALUE})(?![A-Za-z0-9])`, 'gi');
+  /** "Student IDs: S-220418 and S-231907": the numbers that follow in the same list are the same kind of number. */
+  const NEXT_ID = new RegExp(String.raw`^[ \t]*(?:,|and|&|or)[ \t]+((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23}(?<=[A-Z0-9]))(?![A-Za-z0-9-])`);
   for (const m of text.matchAll(LABELED_ID)) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
-    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' ? 'CLIENTID' : 'ACCOUNT';
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' || kind === 'student' ? 'CLIENTID' : 'ACCOUNT';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
+    let pos = m.index! + m[0].length;
+    for (let k = 0; k < 4; k++) {
+      const n = NEXT_ID.exec(text.slice(pos));
+      if (!n || n[1] !== n[1].toUpperCase() || digitsOnly(n[1]).length < 5) break;
+      const s2 = pos + n[0].length - n[1].length;
+      push(s2, s2 + n[1].length, type, 0.76, `Number in a list after the word ${kind}`, `${type}:` + n[1].replace(/[ -]/g, ''));
+      pos += n[0].length;
+    }
+  }
+  // File, docket, reference, bar, CRD and similar numbers need a "no." or "number" (or a colon for "Reference:") beside them: a bare "file 2026" is not one.
+  const ID_VALUE_NOSPACE = String.raw`(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23}(?<=[A-Z0-9])`;
+  for (const m of text.matchAll(new RegExp(String.raw`\b(file|docket|bar|crd|npi|nmls)(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|#))[ \t]*[:#]?[ \t]*(${ID_VALUE_NOSPACE})(?![A-Za-z0-9-])`, 'gi'))) {
+    const v = m[2];
+    if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
+    const kind = m[1].toLowerCase();
+    const type: EntityType = kind === 'file' || kind === 'docket' ? 'CASE' : 'LICENSE';
+    const start = m.index! + m[0].length - v.length;
+    push(start, start + v.length, type, 0.76, `Number after "${m[1]}"`, `${type}:` + v.replace(/-/g, ''));
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`\bCRD[ \t]*[:#]?[ \t]*(\d{5,9})(?!\d)`, 'g'))) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'LICENSE', 0.74, 'Number after CRD', 'LICENSE:' + m[1]);
+  }
+  for (const m of text.matchAll(new RegExp(String.raw`\b(?:reference|ref\.?)[ \t]*(?:no\.?|number|num\.?|#)?[ \t]*:[ \t]*(${ID_VALUE_NOSPACE})(?![A-Za-z0-9-])`, 'gi'))) {
+    const v = m[1];
+    if (v !== v.toUpperCase() || !/[A-Z]/.test(v) || digitsOnly(v).length < 4) continue;
+    const start = m.index! + m[0].length - v.length;
+    push(start, start + v.length, 'CASE', 0.7, 'Reference number after its label', 'CASE:' + v.replace(/-/g, ''));
   }
   // Preparer tax ID and parcel numbers after their labels.
   for (const m of text.matchAll(/\bptin\b[^\n\d]{0,10}(P\d{8})(?!\d)/gi)) {

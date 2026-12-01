@@ -1,0 +1,30 @@
+{{Naples Community Hospital}}
+Patient financial services: statement of account
+
+Statement date: 11/09/2026
+Patient: [[Bartholomew J. Okonkwo-Reyes|NAME|bartholomew,okonkwo,reyes]]
+Guarantor: [[Delphine Okonkwo-Reyes|NAME|delphine,okonkwo,reyes]]
+Date of birth: [[03/30/1955|DATE]]
+Insurance: {{Aetna Medicare Advantage}}
+Member ID: [[XQW884201937|ID]]
+Claim number: [[CLM-20261104-77310|ID]]
+Patient account: [[NCH-0048827561|ACCT]]
+Mailing address: [[4810 Coconut Cove Lane, Naples, FL 34112|ADDR]]
+
+Date of service: 10/27/2026
+Attending physician: Dr. [[Rohan Venkataraghavan|NAME|rohan,venkataraghavan]]
+
+Services and charges
+  Emergency department visit, level 4         $2,140.00
+  CT scan of abdomen with contrast            $3,860.00
+  Laboratory panel                              $412.50
+  Ondansetron injection                          $38.00
+  Total charges                               $6,450.50
+  Insurance adjustment                       -$4,973.20
+  Insurance payment                            -$1,011.80
+  Amount you owe                                $465.50
+
+How to pay
+Pay online at the patient portal with access code [[WK4M-77Q2-ZP9T|SECRET]]. Or mail a check to the billing office, or call the automated line at [[(239) 555-0194|CONTACT]] and have your patient account number ready.
+
+If you think this bill is wrong, you may ask for an itemized statement. If you cannot pay in full, ask about our payment plans and about financial assistance under the hospital's {{Charity Care Policy}}. Questions about your {{Medicare}} coverage should go to your plan.

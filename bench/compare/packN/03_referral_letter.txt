@@ -1,0 +1,22 @@
+{{Bayfront Orthopedic Associates}}
+Referral and records release
+
+Date: {{November 3, 2026}}
+
+Patient: [[Wendell J. Stankiewicz|NAME|wendell,stankiewicz]]
+DOB: [[06/02/1958|DATE]]     MRN: [[BOA-0093341|ID]]
+Insurance: {{Blue Cross Blue Shield}}, member ID [[XJH882774410|ID]]
+
+Dear Dr. [[Priya Raghunathan|NAME|priya,raghunathan]]:
+
+Thank you for seeing Mr. [[Stankiewicz|NAME|stankiewicz]], a 68 year old man with progressive right knee pain over the past year. Imaging shows moderate osteoarthritis with a small effusion. He has tried {{ibuprofen}} and two injections without lasting relief. He takes {{metformin}} and {{lisinopril}} and has no known drug allergies.
+
+He lives alone at [[518 Magnolia Court, Tampa, FL 33606|ADDR]] and his daughter [[Elodie|NAME|elodie]] drives him to appointments. She can be reached at [[813-555-0107|CONTACT]]. He prefers a morning slot because of the {{HART}} bus schedule.
+
+Referring physician: [[Dr. Anselm Okafor|NAME|anselm,okafor]], NPI [[1477203365|ID]]
+Please send the operative plan and records to our office. The patient signed the release on {{November 1, 2026}}.
+
+Sincerely,
+
+[[Anselm Okafor|NAME|anselm,okafor]], MD
+{{Bayfront Orthopedic Associates}}

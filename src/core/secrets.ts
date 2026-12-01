@@ -215,7 +215,7 @@ function detectSecrets(text: string, push: Push): void {
     push(at, at + v.length, 'SECRET', 0.86, 'Value after a password label and a few words', 'SECRET:' + v);
   }
   // "password Tr1cky!Pass2026": the label, a space and a value that has a digit and a letter in it.
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:pass(?:word|wd|code)|pwd)[ \t]+([^\s"'“”,;:]{8,64})/giu)) {
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:pass(?:word|wd|code)|pwd),?[ \t]+([^\s"'“”,;:]{8,64})/giu)) {
     const v = m[1].replace(/[.)\]]+$/, '');
     if (!/\d/.test(v) || !/[A-Za-z]/.test(v) || !looksLikeValue(v, true)) continue;
     const at = m.index! + m[0].length - m[1].length;
@@ -317,7 +317,7 @@ function detectIntl(text: string, push: Push): void {
   }
   for (const m of text.matchAll(/(?<![\d-])[2-9]\d{3} \d{4} \d{4}(?![\d-])/g)) push(m.index!, m.index! + m[0].length, 'NATIONALID', 0.7, 'Twelve digits in three groups of four (Aadhaar style)', 'NATIONALID:' + m[0].replace(/ /g, ''));
   // German street and postcode: "Hohenzollernstraße 27, 80801 München".
-  for (const m of text.matchAll(/(?<![\p{L}])\p{Lu}[\p{L}-]{2,30}(?:straße|strasse|gasse|allee|weg|platz|ring|ufer|damm)[ \t]+\d{1,4}[a-z]?(?:,?[ \t]+\d{5}[ \t]+\p{Lu}[\p{L}-]+)?/gu)) {
+  for (const m of text.matchAll(/(?<![\p{L}])\p{Lu}[\p{L}-]{2,30}(?:(?:straße|strasse)[ \t]+\d{1,4}[a-z]?(?:,?[ \t]+\d{5}[ \t]+\p{Lu}[\p{L}-]+)?|(?:gasse|allee|weg|platz|ring|ufer|damm)[ \t]+\d{1,4}[a-z]?,?[ \t]+\d{5}[ \t]+\p{Lu}[\p{L}-]+)/gu)) {
     push(m.index!, m.index! + m[0].length, 'ADDRESS', 0.82, 'German street address', 'ADDRESS:' + m[0].toLowerCase().replace(/\s+/g, ' '));
   }
   // International phone numbers: a plus, the country code and groups of digits.

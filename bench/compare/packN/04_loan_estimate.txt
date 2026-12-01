@@ -1,0 +1,20 @@
+LOAN ESTIMATE                                   {{Blue Ridge Home Lending}}
+Date issued: {{November 6, 2026}}
+
+Applicants
+[[Haruto Nakagawa-Ellery|NAME|haruto,nakagawa,ellery]] and [[Daphne Nakagawa-Ellery|NAME|daphne,nakagawa,ellery]]
+Property: [[2207 Larkspur Trail, Asheville, NC 28803|ADDR]]
+Loan ID: [[LN-8820-445519|ID]]
+Lender NMLS: {{338120}}
+Loan officer: [[Fenwick Dalrymple|NAME|fenwick,dalrymple]], direct [[828-555-0114|CONTACT]]
+
+Loan terms
+Loan amount $412,000. Interest rate 6.375 percent, fixed for 30 years. Monthly principal and interest $2,570.
+
+Borrower notes
+Haruto's date of birth is [[11/30/1984|DATE]] and the last four of his SSN are [[6620|SSN]]. Daphne's last four are [[0917|SSN]]. Both are employed at {{Mission Hospital}} and income was verified through {{The Work Number}}.
+
+A gift of $25,000 from Haruto's mother, [[Yoshiko Nakagawa|NAME|yoshiko,nakagawa]], is documented in the attached letter. Her bank is {{First Citizens}}, account ending [[5502|ACCT]].
+
+Closing
+Funds go to {{Carolina Title and Escrow}} by wire, account number [[0044-771920|ACCT]]. The appraiser, [[Beatrix Lindgren-Hale|NAME|beatrix,lindgren,hale]], license number [[RD 5542|ID]], inspected the property on {{November 9}}.

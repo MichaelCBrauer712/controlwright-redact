@@ -1,0 +1,22 @@
+From: [[Cordelia Ashworth-Bell|NAME|cordelia,ashworth,bell]] <[[cordelia.ashworth@example.com|CONTACT]]>
+To: Payroll Operations
+Subject: Off cycle run for November 20, three fixes needed
+
+Hi all,
+
+The register for the off cycle run is attached. Three things need fixing before we release at {{3 pm}}.
+
+1. EE [[40771|ID]], [[Gideon Fairbanks-Oyelaran|NAME|gideon,fairbanks,oyelaran]], shows net pay of $0.00. His W-4 changed on {{November 9}} and the system dropped his state withholding. His SSN ends in [[3381|SSN]]. Please confirm that against the form before re-keying.
+
+2. [[Rosalind Stankiewicz|NAME|rosalind,stankiewicz]] (employee number [[88213|ID]]) wants her check split between two banks. Sixty percent goes to {{Truist}}, account [[1000 2245 8830|ACCT]], routing [[061000104|ACCT]], and the rest to {{Ally}}, account [[2294417730|ACCT]], routing [[124003116|ACCT]]. Her cell is [[(727) 555-0194|CONTACT]] if either bank rejects it.
+
+3. A garnishment order, court case [[2026-DR-33812|ID]], applies to [[Wendell Stankiewicz|NAME|wendell,stankiewicz]] starting with this run. The withholding is capped at {{25 percent}} of disposable pay.
+
+Ask [[Paloma|NAME|paloma]] in HR whether the {{401(k)}} match for {{Q4}} was approved. I could not find it in the system.
+
+Thanks,
+Cordelia
+
+Cordelia Ashworth-Bell | Senior Payroll Specialist
+{{Pinnacle Manufacturing}} | Tampa, FL
+Direct [[813-555-0119|CONTACT]]

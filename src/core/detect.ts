@@ -24,6 +24,12 @@ function allowRanges(text: string, ctx: DetectContext): Array<{ a: number; b: nu
   return out;
 }
 
+const ROAD_WORDS = 'Highway|Hwy|Road|Rd|Street|Avenue|Ave|Boulevard|Blvd|Parkway|Pkwy|Expressway|Turnpike|Causeway|Freeway|Bridge|Trail|Pike';
+/** A road suffix right after a word, or after one more capitalised word ("Dale Mabry Highway" seen from "Dale"). */
+const ROAD_AFTER = new RegExp(`^(?:[ \\t]+\\p{Lu}[\\p{L}'\u2019-]*)?[ \\t]+(?:${ROAD_WORDS})\\b`, 'u');
+/** Words that put a road name next: "northbound on", "eastbound along", "turned onto". */
+const ROAD_BEFORE = /\b(?:(?:north|south|east|west)bound[ \t]+(?:on|along)|(?:turned|merged|veered)?[ \t]*onto)[ \t]+(?:the[ \t]+)?$/i;
+
 /** A guessed name that ends in a company word, or is followed by one ("Gulfcoast Title and Escrow"), is a company and not a person. */
 function dropCompanyGuesses(text: string, spans: Span[]): Span[] {
   return spans.filter((s) => {
@@ -32,7 +38,11 @@ function dropCompanyGuesses(text: string, spans: Span[]): Span[] {
     const lastWord = words[words.length - 1].replace(/[^\p{L}]/gu, '');
     if (words.length > 1 && isCompanyTail(lastWord)) return false;
     const next = /^[ \t]+(\p{Lu}\p{L}*)/u.exec(text.slice(s.end, s.end + 24));
-    return !(next && isCompanyTail(next[1].toLowerCase()));
+    if (next && isCompanyTail(next[1].toLowerCase())) return false;
+    // A road named after a person ("Dale Mabry Highway") is a road. A street with a house number is caught as an address on its own.
+    if (ROAD_AFTER.test(text.slice(s.end, s.end + 24))) return false;
+    // "northbound on Dale Mabry" and "turned onto Dale Mabry" name a road even when the suffix is left off.
+    return !ROAD_BEFORE.test(text.slice(Math.max(0, s.start - 30), s.start));
   });
 }
 
@@ -201,6 +211,8 @@ function nameMemory(text: string, spans: Span[], ctx: DetectContext): Span[] {
     const next = /^[ \t]+([\p{L}][\p{L}-]*)/u.exec(text.slice(end, end + 40));
     // "Price Waterhouse" is a firm; "the Fairweather household" and "the Smith family" are people.
     if (next && (isFirmWord(fold(next[1])) || isOrgWord(fold(next[1]))) && !/^(?:household|households|family|families)$/.test(fold(next[1]))) continue;
+    // "Dale Mabry Highway": a word of a road name is not a person, even when the same two words were taken for a name elsewhere.
+    if (ROAD_AFTER.test(text.slice(end, end + 40))) continue;
     const clash = spans.find((s) => s.start < end && start < s.end);
     if (clash) {
       // The word already has its own span, such as "Mr. Hendricks" found by a title cue or the model. When that span is just this

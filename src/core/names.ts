@@ -6,6 +6,8 @@ const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
 const WEAK_PREFIX = new Set(['hi', 'hello', 'hey', 'cc', 'bcc', 'thanks', 'thx']);
 const NOT_A_PERSON = new Set(['driver', 'insured', 'owner', 'member', 'patient', 'client', 'customer', 'user', 'employee', 'applicant', 'borrower', 'tenant', 'beneficiary', 'account', 'holder', 'trustee', 'executor', 'agent', 'advisor', 'adviser', 'plan', 'policy', 'person', 'spouse', 'minor', 'child', 'parent', 'guardian', 'payee', 'payer', 'claimant', 'passenger', 'resident', 'citizen', 'taxpayer', 'employer', 'company', 'firm', 'business', 'individual', 'participant', 'subscriber', 'dependent', 'prospect', 'household', 'family']);
 const LOWER_TITLES = new Set(['mr', 'mrs', 'ms', 'dr']);
+/** Words before the colon of a chat line that name a role and not a person. */
+const SPEAKER_ROLE = new Set(['agent', 'customer', 'client', 'caller', 'advisor', 'adviser', 'rep', 'representative', 'support', 'system', 'bot', 'assistant', 'user', 'admin', 'operator', 'me', 'you', 'host', 'guest', 'speaker', 'interviewer', 'interviewee', 'moderator', 'ai', 'claude', 'chatgpt', 'human', 'patient', 'nurse', 'doctor', 'teller', 'banker', 'analyst', 'manager', 'supervisor', 'tech', 'technician', 'dispatcher', 'sender', 'recipient', 'note', 'notes', 're', 'from', 'to', 'subject', 'date', 'cc', 'bcc', 'sent', 'q', 'a', 'owner', 'tenant', 'landlord', 'buyer', 'seller', 'service', 'team', 'staff', 'office', 'reminder', 'warning', 'error', 'info', 'log', 'status']);
 /** Words that follow a profile label without being a person: "Patient ID", "Client No.". */
 const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', 'account', 'phone', 'email', 'address', 'age', 'name', 'info', 'information', 'portal', 'education', 'services', 'care', 'file', 'matter', 'record', 'chart', 'copy', 'list', 'claim', 'policy']);
 /** A plural family word, then maybe "are" or a colon: "the two minor children, " or "kids: ". */
@@ -57,6 +59,24 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     const slice = text.slice(start, end);
     out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason, ...(weak ? { weak: true } : {}) });
   };
+
+  // Chat exports: "[9:14 AM] Marisol: ok so ..." or "9:14 AM - Marisol: ...". With three or more timestamped lines like this, the word before
+  // the colon is a speaker, and a speaker is a person unless it is a role ("Agent", "Customer", "System").
+  {
+    const SPEAKER = /^[ \t]*(?:\[[^\]\n]{1,40}\][ \t]*|\d{1,2}:\d{2}(?::\d{2})?(?:[ \t]*[AaPp][Mm])?[ \t]*[-–][ \t]*)(\p{Lu}[\p{L}'’-]{1,20}(?:[ \t]\p{Lu}[\p{L}'’-]{1,20})?)[ \t]*:[ \t]+\S/gmud;
+    const hits = [...text.matchAll(SPEAKER)];
+    if (hits.length >= 3) {
+      for (const m of hits) {
+        const [s, e] = (m as RegExpMatchArray & { indices: [number, number][] }).indices[1];
+        const label = text.slice(s, e).toLowerCase().split(/[ \t]+/);
+        if (label.some((w) => SPEAKER_ROLE.has(w))) continue;
+        if (label.every((w) => COMMON_WORDS.has(w) && !FIRST_NAMES.has(w))) continue;
+        const idx = tokens.map((t, i) => (t.start >= s && t.end <= e ? i : -1)).filter((i) => i >= 0);
+        if (!idx.length || idx.some((i) => taken[i])) continue;
+        push(idx[0], idx[idx.length - 1], 0.8, 'context', 'Speaker label in a chat export');
+      }
+    }
+  }
 
   // Lowercase titles in chat style notes: "mrs. patel", "dr. okafor". Only the plain honorifics, and one word after.
   for (let i = 0; i < tokens.length - 1; i++) {
@@ -248,7 +268,7 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   }
 
   // Role phrases: "his CPA, Jennifer Anderson", "their daughter Maria"
-  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter|assistant|secretary|receptionist|paralegal|nurse|colleague|coworker|co-worker|manager|supervisor|boss|bookkeeper|teacher|tutor|nanny|caregiver|realtor|landlord|tenant|representative|underwriter|adjuster)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
+  const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|grandmother|grandfather|grandma|grandpa|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|auntie|uncle|cousin|fiance|fiancee|stepson|stepdaughter|assistant|secretary|receptionist|paralegal|nurse|colleague|coworker|co-worker|manager|supervisor|boss|bookkeeper|teacher|tutor|nanny|caregiver|realtor|landlord|tenant|representative|underwriter|adjuster)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
   // Form style labels: "Spouse Hoa", "Emergency contact: Margaret"
   const label = /\b(?:spouse|partner|emergency\s+contact|beneficiary|trustee|executor|guardian|co-?owner)(?:\s+name)?\s*[:\-]?\s+$/i;
   const lowerFirst = (t: Token) => t.shape === 'lower' && t.fold.length >= 3 && FIRST_NAMES.has(t.fold) && !COMMON_WORDS.has(t.fold);
@@ -268,7 +288,7 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   }
 
   // A family word with no "his" or "their" in front: "son Teodor", "grandson Tyler", "wife Susan".
-  const kin = /\b(?:son|daughter|grandson|granddaughter|brother|sister|nephew|niece|wife|husband|spouse|mother|father|mom|dad|aunt|uncle|cousin|fiance|fiancee|stepson|stepdaughter|ex[- ]wife|ex[- ]husband)[ \t]+$/i;
+  const kin = /\b(?:son|daughter|grandson|granddaughter|grandmother|grandfather|grandma|grandpa|granny|nana|brother|sister|nephew|niece|wife|husband|spouse|mother|father|mom|dad|aunt|auntie|uncle|cousin|fiance|fiancee|stepson|stepdaughter|ex[- ]wife|ex[- ]husband)[ \t]+$/i;
   for (let i = 0; i < tokens.length; i++) {
     if (taken[i] || !nameLike(tokens[i]) || tokens[i].initial) continue;
     if (!kin.test(text.slice(Math.max(0, tokens[i].start - 18), tokens[i].start))) continue;

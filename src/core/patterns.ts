@@ -71,7 +71,7 @@ const MONTHS =
   '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
 
 const STRONG_SUFFIX =
-  'Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise|Row|Crossing';
+  'Street|St|Avenue|Ave|Boulevard|Blvd|Road|Rd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Parkway|Pkwy|Circle|Cir|Terrace|Ter|Highway|Hwy|Trail|Trl|Square|Sq|Loop|Run|Path|Pike|Mews|Close|Crescent|Gardens|Grove|Parade|Walk|Rise|Row|Crossing|Passage';
 // Words that end a street name ("9 Sandpiper Cove") but also sit in the middle of one ("2815 Palm Ridge Blvd"): they count only when no ordinary suffix follows.
 const WEAK_SUFFIX = 'Cove|Hollow|Ridge|Bend|Landing|Alley|Plaza';
 const STREET_SUFFIX = `(?:${STRONG_SUFFIX}|(?:${WEAK_SUFFIX})(?![ \\t]+(?:${STRONG_SUFFIX})\\b))`;
@@ -271,7 +271,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   // moves on by one character instead of swallowing the real address that starts further along.
   for (let m = streetRe.exec(text); m; m = streetRe.exec(text)) {
     const words = m[2].trim().split(/\s+/);
-    if (!words.every(wordOk)) {
+    if (!words.every(wordOk) || /^(?:of|the|and|de|la|del)$/i.test(words[0])) {
       streetRe.lastIndex = m.index + 1;
       continue;
     }
@@ -354,15 +354,40 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
       pos += n[0].length;
     }
   }
+  // A five digit employee, student or member number is too short for the general rule above, so it needs its "number", "no." or "ID" beside it: "employee number 88213".
+  for (const m of text.matchAll(/\b(employee|student|member)[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|#)[ \t]*[:#]?[ \t]*(\d{5})(?!\d)/gi)) {
+    const kind = m[1].toLowerCase();
+    const start = m.index! + m[0].length - 5;
+    push(start, start + 5, kind === 'member' ? 'MEMBER' : 'CLIENTID', 0.76, `Number after "${kind} number"`, `${kind === 'member' ? 'MEMBER' : 'CLIENTID'}:` + m[2]);
+  }
+  // Payroll shorthand: "EE 40771" is employee 40771.
+  for (const m of text.matchAll(/(?<![\w-])EE[ \t]*#?[ \t]*(\d{5,8})(?![\w-])/g)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'CLIENTID', 0.74, 'Number after EE (employee)', 'CLIENTID:' + m[1]);
+  }
+  // "His SSN are 6620. Daphne's last four are 0917": the last four digits of an SSN, when a Social Security number came up earlier in the same paragraph.
+  for (const m of text.matchAll(/\blast[ \t]+(?:four|4)(?:[ \t]+digits)?[ \t]+(?:are|is|=|:)[ \t]*(\d{4})(?!\d)/gi)) {
+    const before = text.slice(Math.max(0, m.index! - 240), m.index!);
+    const para = before.slice(before.lastIndexOf('\n\n') + 1);
+    if (!/\b(?:ssn|social[ \t]+security|social)\b/i.test(para)) continue;
+    const start = m.index! + m[0].length - 4;
+    push(start, start + 4, 'SSN', 0.72, 'Last four digits of an SSN named earlier in the paragraph', 'SSN4:' + m[1]);
+  }
   // File, docket, reference, bar, CRD and similar numbers need a "no." or "number" (or a colon for "Reference:") beside them: a bare "file 2026" is not one.
   const ID_VALUE_NOSPACE = String.raw`(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23}(?<=[A-Z0-9])`;
-  for (const m of text.matchAll(new RegExp(String.raw`\b(file|docket|bar|crd|npi|nmls)(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|#))[ \t]*[:#]?[ \t]*(${ID_VALUE_NOSPACE})(?![A-Za-z0-9-])`, 'gi'))) {
+  for (const m of text.matchAll(new RegExp(String.raw`\b(file|docket|bar|crd|npi|nmls|commission)(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|#))[ \t]*[:#]?[ \t]*(${ID_VALUE_NOSPACE})(?![A-Za-z0-9-])`, 'gi'))) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
     const type: EntityType = kind === 'file' || kind === 'docket' ? 'CASE' : 'LICENSE';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.76, `Number after "${m[1]}"`, `${type}:` + v.replace(/-/g, ''));
+  }
+  // A notary commission number is often letters, a space and digits: "commission number HH 223871".
+  for (const m of text.matchAll(/\bcommission[ \t]+(?:nos?\.?|numbers?|#)[ \t]*[:#]?[ \t]*([A-Z]{1,3}[ -]?\d{5,8})(?![\w-])/gi)) {
+    if (m[1] !== m[1].toUpperCase()) continue;
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'LICENSE', 0.74, 'Number after "commission number"', 'LICENSE:' + m[1].replace(/[ -]/g, ''));
   }
   for (const m of text.matchAll(new RegExp(String.raw`\bCRD[ \t]*[:#]?[ \t]*(\d{5,9})(?!\d)`, 'g'))) {
     const start = m.index! + m[0].length - m[1].length;

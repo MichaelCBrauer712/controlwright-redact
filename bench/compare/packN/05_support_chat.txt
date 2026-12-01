@@ -1,0 +1,18 @@
+Chat transcript, {{Meridian Bank}} secure messaging
+Session started {{11/09/2026 10:02 AM}}
+
+[10:02] Agent: Thanks for contacting Meridian Bank. My name is [[Teodoro|NAME|teodoro]]. Can I get your full name?
+[10:02] Customer: [[Rosalind Stankiewicz|NAME|rosalind,stankiewicz]]
+[10:03] Agent: Thanks, Ms. [[Stankiewicz|NAME|stankiewicz]]. Please confirm your date of birth.
+[10:03] Customer: [[04/09/1961|DATE]]
+[10:04] Agent: And the last four of your Social Security number?
+[10:04] Customer: [[7712|SSN]]
+[10:04] Agent: What address do we have on file?
+[10:05] Customer: [[88 Heron Landing, Punta Gorda, FL 33950|ADDR]]
+[10:05] Agent: Verified. How can I help?
+[10:06] Customer: My mother [[Vivienne Pruett|NAME|vivienne,pruett]] had the joint account with me and she passed away on [[October 2, 2026|DATE]]. I need to remove her and change the contact info. The new cell is [[941 555 0188|CONTACT]] and my email is [[ros.stank@example.net|CONTACT]].
+[10:08] Agent: I am sorry for your loss. For the account ending [[3042|ACCT]], I will need a copy of the death certificate. What is your mother's maiden name for the extra security check?
+[10:08] Customer: [[Hollenbeck|SECRET|hollenbeck]]
+[10:09] Agent: Thank you. I have sent a temporary password, [[Zq7-plum-4491|SECRET]], to the new email. You will be asked to change it.
+[10:10] Customer: My daughter [[Elodie|NAME|elodie]] will help me with the upload. Should she call?
+[10:10] Agent: She can call {{1-800-555-0100}} and reference case [[SR-2026-7714430|ID]].

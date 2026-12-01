@@ -1,0 +1,24 @@
+{{Hillsborough County Sheriff's Office}}
+TRAFFIC CRASH REPORT
+Case number: [[26-0043871|ID]]
+Date and time: {{11/14/2026 6:42 PM}}
+Location: {{Dale Mabry Highway}} at {{Kennedy Boulevard}}, {{Tampa}}
+
+UNIT 1 DRIVER
+Name: [[WENDELL STANKIEWICZ|NAME|wendell,stankiewicz]]     DOB: [[06/02/1958|DATE]]
+Address: [[518 Magnolia Court, Tampa, FL 33606|ADDR]]     Phone: [[813-555-0143|CONTACT]]
+Insurance: {{GEICO}}, policy [[GEI-4417-80023|ID]]
+
+UNIT 2 DRIVER
+Name: [[IMELDA QUINTERO-RUIZ|NAME|imelda,quintero,ruiz]]     DOB: [[01/27/1990|DATE]]
+Address: [[3302 Palmetto Street Apt 4B, Tampa, FL 33609|ADDR]]     Phone: [[813-555-0171|CONTACT]]
+Insurance: {{Allstate}}, policy [[ALS-9920-31457|ID]]
+
+WITNESS
+[[Bernadette Okoye|NAME|bernadette,okoye]], [[19 Cypress Lane, Temple Terrace, FL 33617|ADDR]], [[813-555-0126|CONTACT]]
+
+NARRATIVE
+Unit 1 was eastbound on Kennedy Boulevard and Unit 2 was northbound on Dale Mabry. Mr. [[Stankiewicz|NAME|stankiewicz]] stated that his light was green. Ms. [[Quintero-Ruiz|NAME|quintero,ruiz]] stated that she had a green arrow. Ms. [[Okoye|NAME|okoye]] said Unit 2 entered on a late yellow. Mr. Stankiewicz was transported to {{Tampa General Hospital}} with knee pain.
+Citation [[CT-8812203|ID]] was issued to Unit 2 for failure to yield.
+
+Reporting officer: Deputy [[Cullen Maddox|NAME|cullen,maddox]], badge 4471

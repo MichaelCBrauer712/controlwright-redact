@@ -1,0 +1,11 @@
+Family chat export, {{November 28}}
+
+[9:14 AM] [[Marisol|NAME|marisol]]: ok so Aunt [[Rosalind|NAME|rosalind]] says the Heron Landing house is a go, closing is {{December 12}}
+[9:16 AM] [[Haruto|NAME|haruto]]: great. did she text you the gate code? mine says [[7731#|SECRET]]
+[9:17 AM] [[Marisol|NAME|marisol]]: yes same one. also Grandma [[Yoshiko|NAME|yoshiko]] wants us to call her at [[727-555-0161|CONTACT]], she says the landline is the only thing she picks up
+[9:20 AM] [[Daphne|NAME|daphne]]: I can do it tonight. Dad's account at {{Truist}} ends in [[4418|ACCT]] if the lawyer asks
+[9:22 AM] [[Haruto|NAME|haruto]]: the lawyer is [[Barnaby Quillfeather|NAME|barnaby,quillfeather]] right? Dr. [[Lindgren|NAME|lindgren]] said Dad passed at 4:10
+[9:25 AM] [[Marisol|NAME|marisol]]: yes Mr. [[Quillfeather|NAME|quillfeather]]. send the check to Daph at the P.O. box, [[PO Box 2290, Asheville, NC 28802|ADDR]]
+[9:26 AM] [[Daphne|NAME|daphne]]: zelle works too, [[daphne.ne@example.com|CONTACT]]
+[9:30 AM] [[Gideon|NAME|gideon]]: wifi at the house is {{Xfinity}}, password [[sunflower-Harbor-92|SECRET]], in case the realtor needs it
+[9:31 AM] [[Marisol|NAME|marisol]]: [[Tamar|NAME|tamar]] can stay at [[40 Bayshore Boulevard Apt 12, Tampa, FL 33606|ADDR]] until then

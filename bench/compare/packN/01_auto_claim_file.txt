@@ -1,0 +1,27 @@
+CLAIM FILE SUMMARY
+Carrier: {{Progressive}}     Line of business: Personal Auto
+
+Claim number: [[CLM-4471-0093821|ID]]
+Policy number: [[AU 55-1182-7740|ID]]
+Date of loss: {{October 22, 2026}}
+Reported: {{October 23, 2026}}
+
+Insured: [[Marisol Fairbanks-Oyelaran|NAME|marisol,fairbanks,oyelaran]]
+Date of birth: [[03/14/1979|DATE]]
+Mailing address: [[1209 Windward Passage, Sarasota, FL 34236|ADDR]]
+Phone: [[941-555-0126|CONTACT]]
+Email: [[marisol.oyelaran@example.com|CONTACT]]
+
+Vehicle: 2022 {{Subaru}} Outback, VIN [[4S4BTGPD1N3207741|ID]]
+
+Loss description
+Ms. [[Oyelaran|NAME|oyelaran]] told adjuster [[Leonard Achterberg|NAME|leonard,achterberg]] that she was stopped at the light at {{US 41}} and {{Fruitville Road}} when the other driver, [[Tobias Wren|NAME|tobias,wren]], struck the rear of her car. She declined an ambulance. Her husband [[Gideon|NAME|gideon]] picked her up and took her to urgent care. She reports neck stiffness only.
+
+Other party
+The other driver's carrier is {{State Farm}}, claim [[SF-26-883120|ID]]. Mr. [[Wren|NAME|wren]] can be reached at [[941-555-0172|CONTACT]]. He told the officer he looked down at his phone.
+
+Repair and payment
+{{Gulf Coast Collision}} in {{Bradenton}} wrote an estimate of $6,840. Total loss was not indicated. Rental is authorized at $38 a day. Reimbursement of the deductible goes by direct deposit to the insured's account at {{Fifth Third}}, account number [[7731 0045 18|ACCT]].
+
+Notes
+11/02 Supervisor [[Dolores Quintanilla|NAME|dolores,quintanilla]] reviewed the file. No fraud indicators. Photos received from the insured's phone. The rear plate is KQT 7721. Please call Gideon, not Marisol, about the rental pickup. He is at [[941-555-0133|CONTACT]].

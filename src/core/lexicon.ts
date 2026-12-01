@@ -212,7 +212,7 @@ export const DEFAULT_ALLOWLIST: string[] = [
   'grant thornton', 'thomas weisel', 'robert baird', 'alex brown', 'alex. brown', 'chase manhattan', 'stanley black & decker', 'stanley black and decker', 'morgan lewis', 'carter ledyard', 'baker tilly', 'sterne agee',
 ];
 
-const TITLE_WORDS = set('mr mrs ms mx miss dr prof professor judge rev reverend atty attorney sen senator rep representative hon honorable sir madam');
+const TITLE_WORDS = set('mr mrs ms mx miss dr prof professor judge rev reverend atty attorney sen senator rep representative hon honorable sir madam deputy officer detective sergeant sgt trooper lieutenant lt captain capt commissioner mayor');
 export function isTitleWord(foldedToken: string): boolean {
   return TITLE_WORDS.has(foldedToken);
 }

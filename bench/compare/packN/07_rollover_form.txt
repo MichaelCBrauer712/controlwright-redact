@@ -1,0 +1,25 @@
+401(k) DISTRIBUTION AND ROLLOVER REQUEST
+Plan: {{Pinnacle Manufacturing 401(k) Plan}}     Recordkeeper: {{Fidelity}}
+
+SECTION 1. PARTICIPANT
+Participant name          [[Gideon Fairbanks-Oyelaran|NAME|gideon,fairbanks,oyelaran]]
+Social Security number    [[417-62-3381|SSN]]
+Date of birth             [[09/21/1971|DATE]]
+Home address              [[1209 Windward Passage, Sarasota, FL 34236|ADDR]]
+Daytime phone             [[941-555-0133|CONTACT]]
+Plan account number       [[880-44-2917|ACCT]]
+
+SECTION 2. DISTRIBUTION
+[X] Direct rollover to an IRA     [ ] Cash distribution
+Check payable to: {{Charles Schwab}} FBO [[Gideon F. Fairbanks-Oyelaran|NAME|gideon,fairbanks,oyelaran]] IRA
+Receiving account number: [[6612-5530|ACCT]]
+Federal withholding: none on a direct rollover
+
+SECTION 3. SPOUSAL CONSENT
+I am the spouse of the participant and I consent to this distribution.
+Spouse name: [[Marisol Fairbanks-Oyelaran|NAME|marisol,fairbanks,oyelaran]]
+Signed {{11/05/2026}}
+Notary: [[Lucinda Pettibone|NAME|lucinda,pettibone]], commission number [[HH 223871|ID]], expires {{03/2029}}
+
+SECTION 4. SIGNATURE
+Participant signature: [[Gideon F. Fairbanks-Oyelaran|NAME|gideon,fairbanks,oyelaran]]     Date {{11/05/2026}}

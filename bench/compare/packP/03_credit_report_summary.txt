@@ -1,0 +1,35 @@
+{{Harborview Mortgage}} credit report summary for underwriting
+Report pulled {{October 28, 2026}} by loan officer [[Jerome Castellanos-Webb|NAME|jerome,castellanos,webb]]
+
+BORROWER
+[[Winifred Aldana-Prescott|NAME|winifred,aldana,prescott]]    Also known as: [[Winnie Prescott|NAME|winnie,prescott]]
+SSN [[528-40-9917|SSN]]    DOB [[12/05/1972|DATE]]
+Current address: [[88 Seagrape Way, Stuart, FL 34996|ADDR]]
+Former addresses:
+[[1204 Banyan Street, Vero Beach, FL 32960|ADDR]] ({{2016 to 2021}})
+[[45 Ridgeline Drive, Asheville, NC 28806|ADDR]] ({{2011 to 2016}})
+Employer on file: {{Treasure Coast Health System}}
+
+SCORES
+{{Equifax 742}}    {{Experian 751}}    {{TransUnion 738}}
+Report confirmation numbers: Equifax [[7316254890|ID]], Experian [[4471-8820-3392|ID]]
+
+TRADELINES (summary)
+{{Capital One}} revolving, balance {{$3,420}}, limit {{$12,000}}, paid as agreed
+{{Wells Fargo}} auto loan, balance {{$11,870}}, paid as agreed
+Student loan serviced by {{Nelnet}}, account [[2041 7765 3382|ACCT]], balance {{$18,260}}
+One collection: {{medical}} account placed {{2023}}, original creditor {{Indian River Imaging}}, file number [[CL-9921-44081|ID]], balance {{$212}}
+
+CONSUMER STATEMENT ON FILE
+"The old Visa was opened by my former husband, [[Desmond Calloway|NAME|desmond,calloway]], without my knowledge. I have a police report."
+
+SECURITY FREEZE
+Credit freeze PIN issued to the borrower: [[88214733|SECRET]]
+Fraud alert passcode: [[Hd7-4431|SECRET]]
+
+INQUIRIES IN THE LAST 12 MONTHS
+{{Harborview Mortgage}} {{10/28/2026}}, {{Toyota Financial}} {{03/14/2026}}
+
+UNDERWRITER NOTES
+[[Winifred|NAME|winifred]] asked that we call her sister, [[Perpetua Aldana|NAME|perpetua,aldana]], at [[772.555.0188|CONTACT]] if she does not answer.
+The file was reviewed with [[Jerome|NAME|jerome]] and approved subject to a letter about the collection.

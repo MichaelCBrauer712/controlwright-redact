@@ -13,6 +13,8 @@ function escapeRe(s: string): string {
 }
 
 /** Find every place an allowlisted phrase appears, as character ranges in the original text. */
+const FIRM_OF_PARTNERS = /(?<![\p{L}\p{N}'\u2019-])\p{Lu}[\p{L}'\u2019-]+(?:[ \t]+\p{Lu}[\p{L}'\u2019-]+)?[ \t]+(?:&|and)[ \t]+\p{Lu}[\p{L}'\u2019-]+(?:[ \t]+\p{Lu}[\p{L}'\u2019-]+)?,?[ \t]+(?:P\.?A\.?|P\.?C\.?|PLLC|LLP|L\.L\.P\.|Chartered)(?![\p{L}\p{N}])/gu;
+
 function allowRanges(text: string, ctx: DetectContext): Array<{ a: number; b: number; len: number }> {
   const lower = text.toLowerCase();
   const out: Array<{ a: number; b: number; len: number }> = [];
@@ -21,6 +23,8 @@ function allowRanges(text: string, ctx: DetectContext): Array<{ a: number; b: nu
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(phrase).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'gu');
     for (const m of lower.matchAll(re)) out.push({ a: m.index!, b: m.index! + m[0].length, len: phrase.length });
   }
+  // "Pruitt & Sandoval, P.A.": a law or accounting firm named after its partners is a firm, so its surnames are not people. Only professional firm endings count; a family company ("Tom and Mary Smith LLC") still has people in it.
+  for (const m of text.matchAll(FIRM_OF_PARTNERS)) out.push({ a: m.index!, b: m.index! + m[0].length, len: m[0].length });
   return out;
 }
 

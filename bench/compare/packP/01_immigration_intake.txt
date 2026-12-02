@@ -1,0 +1,29 @@
+{{Delacroix Immigration Law, PLLC}}
+Client intake worksheet: replacement permanent resident card (Form {{I-90}})
+Interview held {{September 22, 2026}} with paralegal [[Ingrid Valtonen|NAME|ingrid,valtonen]]
+
+APPLICANT
+Full legal name: [[Ximenes Okoro-Baptiste|NAME|ximenes,okoro,baptiste]]
+Other names used: [[Ximena Baptiste|NAME|ximena,baptiste]] (before marriage)
+Date of birth: [[03/17/1984|DATE]]    Place of birth: {{Lagos, Nigeria}}
+Alien registration number: [[A208771345|ID]]
+Online account number: [[104552738119|ID]]
+Passport number: [[A09182736|ID]], issued {{2022}}
+Social Security number: [[512-88-3071|SSN]]
+Home address: [[7420 Orchid Court, Apt 12B, Sarasota, FL 34236|ADDR]]
+Phone: [[941-555-0163|CONTACT]]   Email: [[x.okoro@example.net|CONTACT]]
+Employer: {{Gulfstream Logistics Inc.}}, warehouse supervisor since {{2019}}
+
+FAMILY
+Spouse: [[Tobias Okoro|NAME|tobias,okoro]], born [[06/02/1981|DATE]], U.S. citizen
+Children: [[Chidinma Okoro|NAME|chidinma,okoro]], born [[01/14/2012|DATE]], and [[Emeka Okoro|NAME|emeka,okoro]], born [[09/30/2015|DATE]]
+Her mother, [[Adaeze Baptiste|NAME|adaeze,baptiste]], still lives in {{Nigeria}} and is not part of this filing.
+
+REASON FOR FILING
+The card was lost during a move in {{July}}. [[Ximenes|NAME|ximenes]] said she told the police about it, and the report number is [[SPD-26-044871|ID]].
+Receipt number for the earlier filing that was rejected: [[MSC2690155123|ID]].
+Fee quoted {{$465}} plus biometrics {{$85}}. [[Ximenes|NAME|ximenes]] will pay by money order, so no card number is needed.
+
+NOTES
+Call [[Tobias|NAME|tobias]] first at [[941 555 0142|CONTACT]] because [[Ximenes|NAME|ximenes]] works nights.
+[[Ingrid|NAME|ingrid]] reminded them to bring two passport photos and the police report to the {{November}} appointment.

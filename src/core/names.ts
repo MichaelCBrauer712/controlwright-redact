@@ -395,12 +395,14 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
   const role = /\b(?:his|her|their|our|my|client'?s|the)\s+(?:(?:estate|tax|family|financial|insurance|current|former|late)\s+)?(?:cpa|attorney|lawyer|accountant|advisor|adviser|planner|agent|broker|banker|doctor|physician|son|daughter|brother|sister|nephew|niece|grandson|granddaughter|grandmother|grandfather|grandma|grandpa|neighbor|neighbour|friend|wife|husband|partner|trustee|executor|beneficiary|spouse|mother|father|mom|dad|aunt|auntie|uncle|cousin|fiance|fiancee|stepson|stepdaughter|assistant|secretary|receptionist|paralegal|nurse|colleague|coworker|co-worker|manager|supervisor|boss|bookkeeper|teacher|tutor|nanny|caregiver|realtor|landlord|tenant|representative|underwriter|adjuster)(?:\s+(?:is|named|called))?\s*[,:]?\s+$/i;
   // Form style labels: "Spouse Hoa", "Emergency contact: Margaret"
   const label = /\b(?:spouse|partner|emergency\s+contact|beneficiary|trustee|executor|guardian|co-?owner)(?:\s+name)?\s*[:\-]?\s+$/i;
+  // "with paralegal Ingrid Valtonen", "completed with counselor Prudence Okwuosa", "by loan officer Jerome Castellanos-Webb": a job word right after a preposition, with no "the" or "her" in front.
+  const bareRole = /\b(?:with|by|from|to|and|cc|ask|call|see|via|thanks)\s+(?:(?:loan|claims|senior|financial|benefits|case|aid|admissions|nurse)\s+)?(?:paralegal|counselor|counsellor|attorney|adjuster|nurse|assistant|officer|underwriter|specialist|coordinator|banker|planner|advisor|adviser|manager|agent|representative|physician|caseworker)\s*[,:]?\s+$/i;
   const lowerFirst = (t: Token) => t.shape === 'lower' && t.fold.length >= 3 && FIRST_NAMES.has(t.fold) && !COMMON_WORDS.has(t.fold);
   for (let i = 0; i < tokens.length; i++) {
     if (taken[i]) continue;
     const t = tokens[i];
     const lead = text.slice(Math.max(0, t.start - 56), t.start);
-    const roleLead = role.test(lead) || label.test(lead);
+    const roleLead = role.test(lead) || label.test(lead) || bareRole.test(lead);
     if (!nameLike(t)) {
       // Chat and dictation style: "her late husband howard", "their son dev"
       if (roleLead && lowerFirst(t)) push(i, i, 0.7, 'context', 'Name after a role such as CPA, attorney or family member');

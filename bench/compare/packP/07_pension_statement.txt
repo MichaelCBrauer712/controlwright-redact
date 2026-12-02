@@ -1,0 +1,27 @@
+{{Pelican State Retirement Fund}}
+Annual pension statement, plan year ended {{June 30, 2026}}
+
+PARTICIPANT
+[[Thaddeus Ferreira-Lund|NAME|thaddeus,ferreira,lund]]
+[[4471 Whispering Pines Road, Ocala, FL 34471|ADDR]]
+Participant ID [[PN-7714-2208|ID]]    Plan number {{003}}
+SSN ending [[5503|SSN]]    Date of birth [[09/09/1968|DATE]]
+Normal retirement date {{09/01/2033}}
+
+YOUR BENEFIT
+Estimated monthly benefit at retirement {{$3,184}}
+Service credit {{22.5 years}}
+Contributions to date {{$61,420}}
+
+BENEFICIARIES ON FILE
+Primary: [[Lucinda Ferreira-Lund|NAME|lucinda,ferreira,lund]], spouse, {{100 percent}}
+Contingent: [[Benedikt Ferreira-Lund|NAME|benedikt,ferreira,lund]] and [[Aurelia Ferreira-Lund|NAME|aurelia,ferreira,lund]], {{50 percent}} each
+
+DIRECT DEPOSIT
+Your future benefit will be paid to routing number [[063100277|ACCT]], account number [[0031 7745 82|ACCT]].
+
+ONLINE ACCESS
+To register, use temporary PIN [[5530719|SECRET]] with your participant ID. Call {{1-866-555-0150}} if you have trouble.
+
+MESSAGE FROM THE PLAN
+[[Thaddeus|NAME|thaddeus]] and [[Lucinda|NAME|lucinda]] are invited to the {{April}} retirement seminar. Spouses may attend. Please reply to [[Roxanne Delgado-Maier|NAME|roxanne,delgado,maier]] at [[rdelgado@example.net|CONTACT]].

@@ -1,0 +1,24 @@
+{{Coastal Diagnostics Laboratory}}
+PATIENT REPORT, final
+
+Patient: [[Octavian Szymanski-Bell|NAME|octavian,szymanski,bell]]
+DOB: [[07/12/1966|DATE]]    Sex: {{M}}
+MRN: [[MR-00482917|ID]]
+Accession number: [[26-0384-117|ID]]
+Collected: {{11/18/2026}} 07:42    Received: {{11/18/2026}} 11:05
+Ordering physician: Dr. [[Chiara Bellandi|NAME|chiara,bellandi]], NPI [[1639284751|ID]]
+Physician fax: [[239-555-0144|CONTACT]]
+Insurance member ID: [[WCX55208814|ID]]
+
+TEST                        RESULT      REFERENCE
+Glucose, fasting            {{98 mg/dL}}     {{70 to 99}}
+Hemoglobin A1c              {{5.9 percent}}  {{below 5.7}}
+Total cholesterol           {{214 mg/dL}}    {{below 200}}
+LDL cholesterol             {{138 mg/dL}}    {{below 100}}
+Creatinine                  {{1.0 mg/dL}}    {{0.7 to 1.3}}
+TSH                         {{2.1 mIU/L}}    {{0.4 to 4.0}}
+
+COMMENT
+Results discussed with the patient's wife, [[Henrietta Szymanski-Bell|NAME|henrietta,szymanski,bell]], who picked up the printout. Follow up with Dr. [[Bellandi|NAME|bellandi]] in {{three months}}.
+Patient portal access code: [[RX-4417-WQ|SECRET]]
+To dispute a charge, call billing at {{1-800-555-0166}} and quote account [[4402918873|ACCT]].

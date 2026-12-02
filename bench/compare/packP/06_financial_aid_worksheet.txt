@@ -1,0 +1,24 @@
+{{Gulf Coast State University}} Office of Financial Aid
+2027 to 2028 aid worksheet, completed with counselor [[Prudence Okwuosa|NAME|prudence,okwuosa]]
+
+STUDENT
+Name: [[Tamsin Oyelaran|NAME|tamsin,oyelaran]]
+Student ID: [[S-20261447|ID]]    School code {{001234}}
+SSN: [[587-31-4408|SSN]]    DOB: [[05/19/2008|DATE]]
+Address: [[19 Pelican Pointe Circle, Port Charlotte, FL 33952|ADDR]]
+Cell: [[941-555-0125|CONTACT]]    Email: [[tamsin.oy@example.edu|CONTACT]]
+FSA ID password: [[Orange!Tiger88|SECRET]]
+
+PARENTS
+Father: [[Oluwaseun Oyelaran|NAME|oluwaseun,oyelaran]], SSN [[579-22-6615|SSN]], born [[11/03/1969|DATE]]
+Mother: [[Marisol Quiroga-Oyelaran|NAME|marisol,quiroga,oyelaran]], SSN [[580-47-2931|SSN]], born [[02/27/1971|DATE]]
+Parent email: [[mquiroga@example.com|CONTACT]]
+Household size {{4}}, number in college {{1}}
+Adjusted gross income {{$118,400}}, income tax paid {{$12,960}}
+
+OTHER SIBLINGS IN THE HOUSEHOLD
+[[Ayodele Oyelaran|NAME|ayodele,oyelaran]] (age {{14}}) and [[Folasade|NAME|folasade]] (age {{11}})
+
+COUNSELOR NOTES
+[[Prudence|NAME|prudence]] said the family may qualify for a professional judgment review because [[Oluwaseun|NAME|oluwaseun]] was laid off in {{August}}. [[Tamsin|NAME|tamsin]] should upload the termination letter by {{December 15}}.
+If the FSA ID locks, call {{1-800-433-3243}}.

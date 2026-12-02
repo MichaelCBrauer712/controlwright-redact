@@ -1,0 +1,33 @@
+{{Brightwater Marine Supply}}
+2027 benefits enrollment confirmation, submitted {{November 4, 2026}}
+
+EMPLOYEE
+Name: [[Aurelio Vasconcelos-Pike|NAME|aurelio,vasconcelos,pike]]
+Employee ID: [[BW-48213|ID]]
+Social Security number: [[541-20-7783|SSN]]    Date of birth: [[02/11/1978|DATE]]
+Home address: [[316 Mangrove Lane, Fort Pierce, FL 34950|ADDR]]
+Personal email: [[aurelio.vp@example.com|CONTACT]]    Mobile: [[772-555-0119|CONTACT]]
+Manager: [[Beatrix Lindqvist|NAME|beatrix,lindqvist]]
+
+ELECTIONS
+Medical: {{PPO Plus}}, employee plus family
+Member ID: [[YBX882913407|ID]]
+Dental: {{Basic}}      Vision: {{Enhanced}}
+Health savings account: {{$2,400}} annual election, account number [[HS-0047718832|ACCT]]
+Supplemental life: {{2x salary}}
+
+COVERED DEPENDENTS
+Name | Relationship | Date of birth | SSN
+[[Marisela Vasconcelos-Pike|NAME|marisela,vasconcelos,pike]] | {{spouse}} | [[05/23/1981|DATE]] | [[537-66-1904|SSN]]
+[[Dario Vasconcelos-Pike|NAME|dario,vasconcelos,pike]] | {{son}} | [[10/04/2009|DATE]] | [[544-18-2260|SSN]]
+[[Elisabetta Vasconcelos-Pike|NAME|elisabetta,vasconcelos,pike]] | {{daughter}} | [[04/17/2013|DATE]] | [[544-90-3175|SSN]]
+
+LIFE INSURANCE BENEFICIARIES
+Primary: [[Marisela Vasconcelos-Pike|NAME|marisela,vasconcelos,pike]], {{100 percent}}
+Contingent: [[Dario|NAME|dario]] and [[Elisabetta|NAME|elisabetta]], {{50 percent}} each
+
+BENEFITS PORTAL ACCESS
+Your temporary password is [[Marlin#Reef2027|SECRET]] and you must change it at first login.
+Security question: what was the name of your first pet?
+[[Biscuit|SECRET]]
+Questions? Call the benefits desk at {{1-888-555-0123}} or email {{benefits@brightwatermarine.example.com}}.

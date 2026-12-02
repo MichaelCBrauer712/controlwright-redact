@@ -176,6 +176,47 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     new RegExp(`\\b${MONTHS}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?,?\\s+(?:19|20)\\d{2}\\b`, 'g'),
     new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTHS}\\.?,?\\s+(?:19|20)\\d{2}\\b`, 'g'),
   ];
+  // A pasted table with a "Date of birth" column: every date under that heading is a birth date, not only the first row's.
+  const birthCells = new Map<number, Array<{ a: number; b: number }>>();
+  {
+    const BIRTH_HEAD = /(?:^|[ _-])(?:dob|d\.o\.b\.?|date[ _-]of[ _-]birth|birth[ _-]?date|birthday)$/i;
+    const cellsOf = (line: string, delim: string) => {
+      const out: Array<{ a: number; b: number }> = [];
+      let a = 0;
+      for (let i = 0; i <= line.length; i++) {
+        if (i === line.length || line[i] === delim) {
+          out.push({ a, b: i });
+          a = i + 1;
+        }
+      }
+      return out;
+    };
+    const rawLines = text.split('\n');
+    const starts: number[] = [];
+    let pos = 0;
+    for (const l of rawLines) {
+      starts.push(pos);
+      pos += l.length + 1;
+    }
+    for (let h = 0; h < rawLines.length - 1; h++) {
+      const head = rawLines[h].replace(/\r$/, '');
+      if (!/birth|dob|d\.o\.b/i.test(head)) continue;
+      for (const delim of ['|', '\t', ';', ',']) {
+        const hc = cellsOf(head, delim);
+        if (hc.length < 2) continue;
+        const col = hc.findIndex((c) => BIRTH_HEAD.test(head.slice(c.a, c.b).trim()));
+        if (col < 0) continue;
+        for (let r = h + 1; r < rawLines.length && r <= h + 5000; r++) {
+          const row = rawLines[r].replace(/\r$/, '');
+          if (!row.trim()) break;
+          const rc = cellsOf(row, delim);
+          if (rc.length !== hc.length) break;
+          birthCells.set(starts[r], [{ a: starts[r] + rc[col].a, b: starts[r] + rc[col].b }]);
+        }
+        break;
+      }
+    }
+  }
   const seenDates = new Set<number>();
   for (const re of dateRes) {
     for (const m of text.matchAll(re)) {
@@ -191,7 +232,8 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
       // "dates of birth are 07/22/1951 and" at the end of a line, "02/09/1954" at the start of the next: the list carries over the line break.
       const startsLine = /^[ \t]*$/.test(text.slice(lineStart, m.index!));
       const continuesBirthList = birthYear && startsLine && BIRTH_WORD.test(prevLine) && /(?:\d|\band|[,;&])\s*$/i.test(prevLine);
-      const dob = DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion || continuesBirthList;
+      const inBirthCell = (birthCells.get(lineStart) ?? []).some((c) => m.index! >= c.a && m.index! + m[0].length <= c.b);
+      const dob = inBirthCell || DOB_CTX.test(before(text, m.index!)) || (BIRTH_WORD.test(text.slice(Math.max(lineStart, m.index! - 90), m.index!)) && birthYear) || answersBirthQuestion || continuesBirthList;
       if (dob) push(m.index!, m.index! + m[0].length, 'DOB', 0.92, 'Date after a birth date label', 'DOB:' + m[0]);
       else if (DOD_CTX.test(before(text, m.index!))) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date of death', 'DATE:' + m[0]);
       else if (opts.maskAllDates) push(m.index!, m.index! + m[0].length, 'DATE', 0.8, 'Date', 'DATE:' + m[0]);
@@ -201,7 +243,10 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   // Account numbers
   const labeled = /\b(?:acct|account|a\/c|acc)\b\.?\s*(?:#|no\.?|number|num\.?|id)?(?:[ \t]+(?:assigned|issued|opened|on[ \t]+file))?\s*[:#]?\s*((?:[A-Z]{1,4}[ -]?)?\d[\d -]{3,20}\d|[A-Z]\d{2}-?\d{6})/gi;
   for (const m of text.matchAll(labeled)) {
-    const v = m[1];
+    let v = m[1];
+    // "moved the account to 4408 2271 9936": a lowercase word is not a letter prefix of the number.
+    const lowerPrefix = /^[a-z]{1,4}[ -]?(?=\d)/.exec(v);
+    if (lowerPrefix) v = v.slice(lowerPrefix[0].length);
     const d = digitsOnly(v);
     if (d.length < 6) continue;
     const start = m.index! + m[0].length - v.length;
@@ -302,12 +347,12 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     if (validSsn(d.slice(0, 3), d.slice(3, 5), d.slice(5))) push(m.index!, m.index! + m[0].length, 'SSN', 0.88, 'Social Security number with spaces between the digits', 'SSN:' + d);
   }
   // "0031 8820 4417": twelve digits in three groups of four. Not a card (those are sixteen), so it is an account or a routing and account pair.
-  for (const m of text.matchAll(/(?<![\w$.,-])(?<!\d[ ])(\d{4})[ ](\d{4})[ ](\d{4})(?![\w,-]|\.\d|[ ]\d)/g)) {
-    if (/^(?:19|20)\d{2}$/.test(m[1]) && /^(?:19|20)\d{2}$/.test(m[2]) && /^(?:19|20)\d{2}$/.test(m[3])) continue;
+  for (const m of text.matchAll(/(?<![\w$.,-])(?<!\d[ -])(\d{4})([ -])(\d{4})\2(\d{4})(?![\w,-]|\.\d|[ ]\d)/g)) {
+    if (/^(?:19|20)\d{2}$/.test(m[1]) && /^(?:19|20)\d{2}$/.test(m[3]) && /^(?:19|20)\d{2}$/.test(m[4])) continue;
     const near = before(text, m.index!, 60);
     const labeledAcct = ACCT_CTX.test(before(text, m.index!, 30)) || /(?:\baccount\b|\bacct\b|direct[ \t]+debit|checking|savings|wire|deposit)[^\n]{0,40}$/i.test(near);
     if (!labeledAcct && SECURITY_ID_CTX.test(before(text, m.index!, 90))) continue;
-    push(m.index!, m.index! + m[0].length, 'ACCOUNT', labeledAcct ? 0.82 : 0.6, 'Account number in three groups of four digits', 'ACCOUNT:' + m[1] + m[2] + m[3]);
+    push(m.index!, m.index! + m[0].length, 'ACCOUNT', labeledAcct ? 0.82 : 0.6, 'Account number in three groups of four digits', 'ACCOUNT:' + m[1] + m[3] + m[4]);
   }
   // "IRA is 8841 2203": eight digits in two groups after an account word.
   for (const m of text.matchAll(/(?<![\w$.,-])(\d{4})[ ](\d{4})(?![\w.,-])/g)) {
@@ -335,14 +380,14 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   }
   // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
   const ID_VALUE = String.raw`(?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20}`;
-  const LABELED_ID = new RegExp(String.raw`\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee|student|notice(?=[ \t]+(?:nos?\.?|numbers?|num\.?|reference|ref)\b))(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under|the|card|her|his|my|their|our|declarations|page|letter|form|statement|shows|reads|says|listed|printed)){0,6}[ \t]*[:#]?[ \t]*(${ID_VALUE})(?![A-Za-z0-9])`, 'gi');
+  const LABELED_ID = new RegExp(String.raw`\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee|student|notice(?=[ \t]+(?:nos?\.?|numbers?|num\.?|reference|ref)\b)|participant(?=[ \t]+(?:nos?\.?|numbers?|num\.?|ids?)\b)|medicare(?:[ \t]+beneficiary)?(?=[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|identifier)\b)|mbi(?=[ \t]*[:#]|[ \t]+(?:nos?\.?|numbers?|ids?|is|was)\b)|(?:(?:police|incident|accident|offense|crime)[ \t]+)?report(?=[ \t]+(?:nos?\.?|numbers?|num\.?|#))|accession(?=[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|#)))(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under|the|card|her|his|my|their|our|declarations|page|letter|form|statement|shows|reads|says|listed|printed)){0,6}[ \t]*[:#]?[ \t]*(${ID_VALUE})(?![A-Za-z0-9])`, 'gi');
   /** "Student IDs: S-220418 and S-231907": the numbers that follow in the same list are the same kind of number. */
   const NEXT_ID = new RegExp(String.raw`^[ \t]*(?:,|and|&|or)[ \t]+((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23}(?<=[A-Z0-9]))(?![A-Za-z0-9-])`);
   for (const m of text.matchAll(LABELED_ID)) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
-    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' || kind === 'notice' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' || kind === 'student' ? 'CLIENTID' : 'ACCOUNT';
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' || kind === 'mbi' || kind.startsWith('medicare') ? 'MEMBER' : kind === 'case' || kind === 'notice' || kind === 'accession' || kind.endsWith('report') ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' || kind === 'student' || kind === 'participant' ? 'CLIENTID' : 'ACCOUNT';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
     let pos = m.index! + m[0].length;
@@ -427,10 +472,28 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     const start = m.index! + m[0].length - 4;
     push(start, start + 4, social ? 'SSN' : 'ACCOUNT', 0.85, 'Last four digits after a label', (social ? 'SSN4:' : 'ACCOUNT4:') + m[2]);
   }
+  // An agency receipt number: "Receipt number for the earlier filing: MSC2690155123". It has letters in it; a shop receipt of digits only is left readable.
+  for (const m of text.matchAll(/\breceipt[ \t]+(?:nos?\.?|numbers?|num\.?|#)(?:[ \t]+(?:for|of)[^:\n]{0,50})?[ \t]*(?:is|was|:|#)?[ \t]*((?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d{5})[A-Z0-9-]{8,20})(?![A-Za-z0-9])/gi)) {
+    const v = m[1];
+    if (v !== v.toUpperCase()) continue;
+    const start = m.index! + m[0].length - v.length;
+    push(start, start + v.length, 'CASE', 0.78, 'Number after the word receipt', 'CASE:' + v.replace(/-/g, ''));
+  }
+  // An alien registration number after its label: "Alien registration number: A208771345", "A-Number A-208-771-345".
+  for (const m of text.matchAll(/\b(?:alien[ \t]+(?:registration[ \t]+)?(?:nos?\.?|numbers?|num\.?|#)|a[- ]?(?:numbers?|nos?\.?|#))[ \t]*(?:is|was|:|#)?[ \t]*(A[- ]?\d{3}[- ]?\d{3}[- ]?\d{2,3}|\d{3}[- ]?\d{3}[- ]?\d{3})(?!\d)/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    push(start, start + m[1].length, 'NATIONALID', 0.88, 'Alien registration number', 'NATIONALID:' + digitsOnly(m[1]));
+  }
   // A PIN written out: "PIN is 7731".
   for (const m of text.matchAll(/\b(?:pin|passcode)(?:[ \t]+code)?(?:[ \t]+for[ \t]+(?:the[ \t]+)?(?:tax[ \t]+year[ \t]+)?\d{4}(?:[ \t]+(?:tax[ \t]+)?return)?)?[ \t]*(?:is|was|=|:|#)[ \t]*(\d{4,8})(?!\d)/gi)) {
     const start = m.index! + m[0].length - m[1].length;
     push(start, start + m[1].length, 'PIN', 0.85, 'Digits after the word PIN', 'PIN:' + m[1]);
+  }
+  // "temporary PIN 5530719", "meeting passcode 771204": the digits follow the word directly. Four to eight digits, not part of a longer number.
+  for (const m of text.matchAll(/\b(?:pin|passcode)(?:[ \t]+code)?[ \t]+(\d{4,8})(?![\d-])/gi)) {
+    const start = m.index! + m[0].length - m[1].length;
+    if (out.some((x) => x.start <= start && start < x.end)) continue;
+    push(start, start + m[1].length, 'PIN', 0.8, 'Digits right after the word PIN or passcode', 'PIN:' + m[1]);
   }
   // A VIN after its own label is masked whatever its check digit says; a person may have mistyped it.
   for (const m of text.matchAll(/\bVIN\b[ \t]*(?:#|no\.?|number)?[ \t]*[:#]?[ \t]*([A-HJ-NPR-Z0-9]{17})(?![A-Za-z0-9])/gi)) {

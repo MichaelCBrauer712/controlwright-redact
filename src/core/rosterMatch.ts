@@ -58,9 +58,27 @@ function scanIds(text: string, roster: Roster, out: Span[]): void {
   }
 }
 
+/** A word chain that ends in a file extension ("Aslaug-Haldorsen-K1.xlsx") is a file name, so each part is looked up on its own, the way "Leif_Haldorsen_ID.pdf" already is. */
+const FILE_EXT_AFTER = /^\d*[\p{L}\p{N}_-]*\.(?:pdf|docx?|xlsx?|csv|txt|pptx?|png|jpe?g|zip|msg|eml|rtf|tiff?)(?![\p{L}\p{N}])/iu;
+function splitFileNameTokens(text: string, tokens: Token[]): Token[] {
+  const out: Token[] = [];
+  for (const t of tokens) {
+    if (!t.text.includes('-') || !FILE_EXT_AFTER.test(text.slice(t.end, t.end + 48))) {
+      out.push(t);
+      continue;
+    }
+    let pos = t.start;
+    for (const part of t.text.split('-')) {
+      if (part) for (const p of tokenize(part)) out.push({ ...p, start: p.start + pos, end: p.end + pos });
+      pos += part.length + 1;
+    }
+  }
+  return out;
+}
+
 function scanNames(text: string, roster: Roster, opts: { firstNamesAlone: boolean }, out: Span[]): void {
   if (roster.entities.length === 0) return;
-  const tokens = tokenize(text);
+  const tokens = splitFileNameTokens(text, tokenize(text));
   const used = new Array<boolean>(tokens.length).fill(false);
   const famCache = new Map<string, Hit | null>();
   const givCache = new Map<string, Hit | null>();

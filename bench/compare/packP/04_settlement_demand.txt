@@ -1,0 +1,29 @@
+{{Pruitt & Sandoval, P.A.}}
+{{December 1, 2026}}
+
+VIA EMAIL ONLY
+[[Gwendolyn Achterberg|NAME|gwendolyn,achterberg]], Senior Claims Adjuster
+{{Heritage Mutual Insurance}}
+[[gachterberg@example.org|CONTACT]]
+
+Re: Our client [[Leopoldo Quintero|NAME|leopoldo,quintero]]
+Your insured [[Marguerite Delacroix-Fenn|NAME|marguerite,delacroix,fenn]]
+Claim number [[HM-26-0455219|ID]]
+Policy number [[PX-7712094|ID]]
+Date of loss {{March 3, 2026}}
+Case: [[Quintero|NAME|quintero]] v. [[Delacroix-Fenn|NAME|delacroix,fenn]], Case No. [[2026-CA-004417|ID]], Circuit Court
+
+Dear Ms. [[Achterberg|NAME|achterberg]]:
+
+This letter is our client's demand for the policy limits of {{$100,000}}. Mr. [[Quintero|NAME|quintero]] was born on [[08/29/1975|DATE]] and his Medicare beneficiary number is [[2AB7-XY9-RT42|ID]]. The last four digits of his Social Security number are [[6420|SSN]] if you need them for the Medicare conditional payment letter.
+
+As the police report shows, your insured ran the light at the intersection and struck our client's truck. Mr. [[Quintero|NAME|quintero]] was treated by Dr. [[Priyanka Venkataraghavan|NAME|priyanka,venkataraghavan]] at {{Gulf Orthopedic Associates}}, who found a herniated disc at L4 and L5 and recommended surgery. Past medical bills total {{$74,310}} and lost wages total {{$31,500}}.
+
+His wife, [[Odalys Quintero|NAME|odalys,quintero]], also asks for loss of consortium. Their home is at [[2208 Cypress Hollow, Lehigh Acres, FL 33971|ADDR]] and she can be reached at [[239-555-0171|CONTACT]].
+
+If the demand is accepted, please send payment to our trust account. Routing number [[021000089|ACCT]], account number [[4410 7712 9035|ACCT]], payable to {{Pruitt & Sandoval, P.A. Trust Account}}. This offer expires {{January 15, 2027}}.
+
+Sincerely,
+[[Rosalind Pruitt|NAME|rosalind,pruitt]], Esq.
+Florida Bar No. [[0914452|ID]]
+Direct [[239-555-0138|CONTACT]]

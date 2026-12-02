@@ -1,0 +1,37 @@
+{{Hartley & Voss, P.A.}}
+ESTATE PLANNING QUESTIONNAIRE (confidential attorney client communication)
+Received {{November 30, 2026}}. Please return to our {{Naples}} office.
+
+SECTION 1. ABOUT YOU
+Full legal name: [[Casimir Aldous Brzezinski|NAME|casimir,aldous,brzezinski]]
+Other names you have used: [[Cas Brzezinski|NAME|cas,brzezinski]]
+Date of birth: [[07/19/1952|DATE]]        Place of birth: {{Gdansk, Poland}}
+Social Security number: [[394-62-1180|SSN]]
+Home address: [[4471 Bayview Court, Naples, FL 34108|ADDR]]
+Telephone: [[(239) 555-0198|CONTACT]]     Email: [[cbrzezinski@example.net|CONTACT]]
+Citizenship: {{United States}}
+
+SECTION 2. YOUR FAMILY
+Spouse: [[Ottoline Marsh Brzezinski|NAME|ottoline,marsh,brzezinski]], date of birth [[02/03/1955|DATE]]
+Children:
+1. [[Tadeusz Brzezinski|NAME|tadeusz,brzezinski]], age {{41}}, lives in {{Tampa}}
+2. [[Wanda Brzezinski-Cole|NAME|wanda,brzezinski,cole]], age {{38}}, lives in {{Denver}}
+Grandchildren: Wanda's son [[Ignatius|NAME|ignatius]], age {{6}}, and her daughter [[Petra|NAME|petra]], age {{3}}.
+
+SECTION 3. WHO SHOULD ACT FOR YOU
+Executor: [[Tadeusz|NAME|tadeusz]]. If he cannot serve, my sister [[Halina Kowalewski|NAME|halina,kowalewski]].
+Trustee: {{Naples Trust Company}}.
+Power of attorney: [[Ottoline|NAME|ottoline]], then my attorney, [[Leonard Fitch|NAME|leonard,fitch]] of {{Marlowe & Daughters}}.
+
+SECTION 4. WHAT YOU OWN
+Home (above), bought {{1998}}, parcel number [[34-48-26-0021-0417|ID]]
+Brokerage: {{Fidelity}} account [[Z41-882907|ACCT]]. IRA at {{Vanguard}}, account ending [[4417|ACCT]].
+Life insurance: {{New York Life}} policy number [[44 118 920|ID]], face amount {{$500,000}}.
+Safe: combination [[34-12-56|SECRET]], kept in the study.
+Password manager master password is [[Gdansk-1952-amber|SECRET]]. Ottoline knows it.
+
+SECTION 5. YOUR WISHES
+Pets: my dog {{Bruno}} should go to [[Wanda|NAME|wanda]].
+Charities: {{Salvation Army}} and {{Naples Humane Society}}, {{$10,000}} each.
+Funeral: cremation, ashes scattered at {{Clam Pass}}.
+Notes: Ottoline has asked that Tadeusz not be told the amounts until after we are both gone.

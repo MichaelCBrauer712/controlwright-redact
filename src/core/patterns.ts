@@ -335,14 +335,14 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
   }
   // Claim, policy, member and loan numbers after their label, in capital letters and digits: "claim CLM-2026-0049318", "policy HO3 7714 2290 05".
   const ID_VALUE = String.raw`(?:[A-Z]{2,5}|[A-Z0-9]{0,6}\d[A-Z0-9]{0,6})(?:[ -](?=[A-Z0-9]*\d)[A-Z0-9]{2,8}){1,5}|(?=[A-Z0-9-]*\d)[A-Z0-9-]{6,20}`;
-  const LABELED_ID = new RegExp(String.raw`\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee|student)(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under)){0,4}[ \t]*[:#]?[ \t]*(${ID_VALUE})(?![A-Za-z0-9])`, 'gi');
+  const LABELED_ID = new RegExp(String.raw`\b(claim|policy|member|certificate|loan|case|contract|annuity|customer|client|employee|student|notice(?=[ \t]+(?:nos?\.?|numbers?|num\.?|reference|ref)\b))(?:[ \t]+(?:nos?\.?|numbers?|num\.?|ids?|opened|filed|assigned|logged|created|reference|ref|issued|is|was|as|from|them|with|you|on|file|under|the|card|her|his|my|their|our|declarations|page|letter|form|statement|shows|reads|says|listed|printed)){0,6}[ \t]*[:#]?[ \t]*(${ID_VALUE})(?![A-Za-z0-9])`, 'gi');
   /** "Student IDs: S-220418 and S-231907": the numbers that follow in the same list are the same kind of number. */
   const NEXT_ID = new RegExp(String.raw`^[ \t]*(?:,|and|&|or)[ \t]+((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,23}(?<=[A-Z0-9]))(?![A-Za-z0-9-])`);
   for (const m of text.matchAll(LABELED_ID)) {
     const v = m[2];
     if (v !== v.toUpperCase() || digitsOnly(v).length < 5) continue;
     const kind = m[1].toLowerCase();
-    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' || kind === 'student' ? 'CLIENTID' : 'ACCOUNT';
+    const type: EntityType = kind === 'claim' ? 'CLAIM' : kind === 'policy' ? 'POLICY' : kind === 'member' || kind === 'certificate' ? 'MEMBER' : kind === 'case' || kind === 'notice' ? 'CASE' : kind === 'customer' || kind === 'client' || kind === 'employee' || kind === 'student' ? 'CLIENTID' : 'ACCOUNT';
     const start = m.index! + m[0].length - v.length;
     push(start, start + v.length, type, 0.78, `Number after the word ${kind}`, `${type}:` + v.replace(/[ -]/g, ''));
     let pos = m.index! + m[0].length;
@@ -428,7 +428,7 @@ export function detectPatterns(text: string, opts: PatternOptions = {}): Span[] 
     push(start, start + 4, social ? 'SSN' : 'ACCOUNT', 0.85, 'Last four digits after a label', (social ? 'SSN4:' : 'ACCOUNT4:') + m[2]);
   }
   // A PIN written out: "PIN is 7731".
-  for (const m of text.matchAll(/\b(?:pin|passcode)(?:[ \t]+code)?[ \t]*(?:is|was|=|:|#)[ \t]*(\d{4,8})(?!\d)/gi)) {
+  for (const m of text.matchAll(/\b(?:pin|passcode)(?:[ \t]+code)?(?:[ \t]+for[ \t]+(?:the[ \t]+)?(?:tax[ \t]+year[ \t]+)?\d{4}(?:[ \t]+(?:tax[ \t]+)?return)?)?[ \t]*(?:is|was|=|:|#)[ \t]*(\d{4,8})(?!\d)/gi)) {
     const start = m.index! + m[0].length - m[1].length;
     push(start, start + m[1].length, 'PIN', 0.85, 'Digits after the word PIN', 'PIN:' + m[1]);
   }

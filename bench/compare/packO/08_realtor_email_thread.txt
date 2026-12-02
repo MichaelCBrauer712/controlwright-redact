@@ -1,0 +1,23 @@
+From: [[Jolene Whitaker|NAME|jolene,whitaker]] <[[jwhitaker@example-realty.example.com|CONTACT]]>
+To: [[Emeka Okafor-Lindqvist|NAME|emeka,okafor,lindqvist]]; [[Sigrid Okafor-Lindqvist|NAME|sigrid,okafor,lindqvist]]
+Sent: {{December 1, 2026}} {{9:48 AM}}
+Subject: Offer accepted
+
+Hi Emeka and Sigrid,
+
+Great news. The sellers, [[Odalys and Reinaldo Pacheco|NAME|odalys,reinaldo,pacheco]], accepted your offer of {{$1,325,000}} on [[2290 Hawk's Perch Road, Naples, FL 34120|ADDR]].
+
+Next steps:
+1. Earnest money of {{$50,000}} is due by {{December 4}} to {{Gulfshore Title}}. Wire to account [[0071 3358 19|ACCT]], routing [[026009593|ACCT]]. Please call the title agent, [[Bartholomew Quill|NAME|bartholomew,quill]], at [[239-555-0187|CONTACT]] to verify before you send anything. We never change wire instructions by email.
+2. Inspection is {{December 8}} at {{10:00 AM}}. The lockbox code is [[8841|SECRET]] and the gate is open. The guest Wi-Fi is {{HawksPerch-Guest}}, password [[blue-heron-2290|SECRET]].
+3. Your lender, {{Suncoast Credit Union}}, needs the appraisal ordered. Loan officer [[Terrence Obuya|NAME|terrence,obuya]], {{NMLS 884217}}.
+4. Closing is {{January 29, 2027}}.
+
+Talk soon,
+Jolene Whitaker
+Realtor, {{Shoreline Realty Group}}
+Office 239-555-0100, mobile [[239-555-0152|CONTACT]]
+
+On Nov 30, 2026, Emeka Okafor-Lindqvist wrote:
+> [[Jolene|NAME|jolene]], we can go to 1.325 but [[Sig|NAME|sig]] wants the dock inspected. Call my cell, [[239-555-0166|CONTACT]].
+> [[Emeka|NAME|emeka]]

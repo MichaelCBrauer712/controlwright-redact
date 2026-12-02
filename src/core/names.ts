@@ -1,5 +1,5 @@
 import { COMMON_WORDS, FIRST_NAMES, isFirmWord, isOrgWord, isSuffixWord, isTitleWord } from './lexicon.js';
-import { tokenize, type Token } from './normalize.js';
+import { fold, tokenize, type Token } from './normalize.js';
 import type { Span } from './types.js';
 
 const STRONG_PREFIX = new Set(['dear', 'attn', 'attention', 'client', 'name']);
@@ -13,6 +13,64 @@ const LABEL_STOP = new Set(['id', 'no', 'num', 'number', 'ssn', 'dob', 'acct', '
 /** A plural family word, then maybe "are" or a colon: "the two minor children, " or "kids: ". */
 const KIN_PLURAL = /\b(?:children|kids|sons|daughters|grandchildren|grandkids|nephews|nieces|siblings|brothers|sisters|stepchildren|twins|triplets)(?:[ \t]+(?:are|were|named|called|include|including|being))?[ \t]*[,:]?[ \t]+$/i;
 const CORP_END = new Set(['llc', 'inc', 'corp', 'corporation', 'co', 'company', 'ltd', 'lp', 'llp', 'pllc', 'pc', 'pa', 'na', 'trust']);
+
+/** The cells of one delimited line as character ranges. A quoted cell may hold the delimiter, and its quotes are left out of the range. */
+function cellRanges(line: string, delim: string): Array<{ a: number; b: number }> {
+  const out: Array<{ a: number; b: number }> = [];
+  let i = 0;
+  for (;;) {
+    while (i < line.length && line[i] === ' ') i++;
+    let a: number;
+    let b: number;
+    if (line[i] === '"') {
+      let k = i + 1;
+      while (k < line.length && !(line[k] === '"' && line[k + 1] !== '"')) k += line[k] === '"' ? 2 : 1;
+      a = i + 1;
+      b = Math.min(k, line.length);
+      k++;
+      while (k < line.length && line[k] !== delim) k++;
+      i = k;
+    } else {
+      let k = i;
+      while (k < line.length && line[k] !== delim) k++;
+      a = i;
+      b = k;
+      i = k;
+    }
+    while (a < b && /\s/.test(line[a])) a++;
+    while (b > a && /\s/.test(line[b - 1])) b--;
+    out.push({ a, b });
+    if (i >= line.length) break;
+    i++;
+  }
+  return out;
+}
+
+const NAME_HEADER = /^(?:(?:full|client|contact|customer|account|insured|patient|member|owner|primary|joint|household|beneficiary)[ _-]?)?(?:names?|holder)$|^(?:first|last|given|family|middle)[ _-]?names?$|^surname$|^(?:insured|beneficiary|policyholder)$/i;
+const SOLO_NAME_HEADER = /^(?:first|last|given|family|middle)[ _-]?names?$|^surname$/i;
+const NAME_PARTICLE = new Set(['de', 'del', 'della', 'la', 'le', 'van', 'von', 'der', 'da', 'di', 'du', 'bin', 'al', 'el', 'dos', 'das']);
+
+/** A cell under a Name heading that reads like a person: capitalised words, no digits, no company word. */
+function personCell(cell: string, solo: boolean): { comma: boolean; known: boolean } | null {
+  const s = cell.trim();
+  if (!s || s.length > 70 || /[\d@:/\\()]/.test(s)) return null;
+  const words = s.match(/[\p{L}][\p{L}'’.-]*|&/gu) ?? [];
+  const names: string[] = [];
+  for (const w of words) {
+    const f = fold(w);
+    if (w === '&' || f === 'and') continue;
+    if (/^\p{Ll}/u.test(w)) {
+      if (NAME_PARTICLE.has(f)) continue;
+      return null;
+    }
+    if (isOrgWord(f) || isFirmWord(f) || CORP_END.has(f)) return null;
+    names.push(f);
+  }
+  if (!names.length || names.length > (solo ? 2 : 6)) return null;
+  const known = names.some((w) => FIRST_NAMES.has(w));
+  if (!known && names.every((w) => COMMON_WORDS.has(w))) return null;
+  return { comma: (s.match(/,/g) ?? []).length === 1, known };
+}
 
 function nameLike(t: Token): boolean {
   return (t.shape === 'title' || t.shape === 'upper') && !COMMON_WORDS.has(t.fold) && !isOrgWord(t.fold);
@@ -59,6 +117,72 @@ export function detectNames(text: string, opts: { strict?: boolean; labels?: str
     const slice = text.slice(start, end);
     out.push({ start, end, type: 'NAME', source, confidence, entityKey: 'text:' + slice.toLowerCase().replace(/\s+/g, ' ').replace(/\./g, ''), form: 'full', reason, ...(weak ? { weak: true } : {}) });
   };
+
+  // A pasted table with a Name column: a header line, then the rows. The cell under "Name" is a person even when no list knows the first name.
+  {
+    const lines: Array<{ at: number; s: string }> = [];
+    let at = 0;
+    for (const raw of text.split('\n')) {
+      lines.push({ at, s: raw.replace(/\r$/, '') });
+      at += raw.length + 1;
+    }
+    const firstTokenFrom = (pos: number) => {
+      let lo = 0;
+      let hi = tokens.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (tokens[mid].start < pos) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    for (let h = 0; h < lines.length - 1; h++) {
+      const head = lines[h].s;
+      if (!/name|holder|surname|insured|beneficiary/i.test(head)) continue;
+      let delim = '';
+      let width = 1;
+      for (const d of [',', '\t', '|', ';']) {
+        const n = cellRanges(head, d).length;
+        if (n > width) {
+          width = n;
+          delim = d;
+        }
+      }
+      if (!delim) continue;
+      const cols: Array<{ i: number; solo: boolean; bare: boolean }> = [];
+      cellRanges(head, delim).forEach((r, i) => {
+        const t = head.slice(r.a, r.b).trim();
+        if (NAME_HEADER.test(t)) cols.push({ i, solo: SOLO_NAME_HEADER.test(t), bare: /^names?$/i.test(t) });
+      });
+      if (!cols.length) continue;
+      const rows: Array<{ at: number; cells: Array<{ a: number; b: number }> }> = [];
+      for (let r = h + 1; r < lines.length && rows.length < 5000; r++) {
+        if (!lines[r].s.trim()) break;
+        const cells = cellRanges(lines[r].s, delim);
+        if (cells.length < 2) break;
+        rows.push({ at: lines[r].at, cells });
+      }
+      for (const col of cols) {
+        const items: Array<{ a: number; b: number; ok: boolean }> = [];
+        for (const row of rows) {
+          const c = row.cells[col.i];
+          if (!c || c.b <= c.a) continue;
+          const info = personCell(text.slice(row.at + c.a, row.at + c.b), col.solo);
+          if (info) items.push({ a: row.at + c.a, b: row.at + c.b, ok: info.comma || info.known });
+        }
+        // A bare "Name" heading may hold products or companies, so most of its cells must look like people before any is masked.
+        if (col.bare && items.filter((x) => x.ok).length < 0.5 * items.length) continue;
+        for (const it of items) {
+          const i = firstTokenFrom(it.a);
+          const j = firstTokenFrom(it.b) - 1;
+          if (i >= tokens.length || j < i || tokens[i].start < it.a || tokens[j].end > it.b) continue;
+          if (taken.slice(i, j + 1).some(Boolean)) continue;
+          push(i, j, 0.82, 'context', 'Name column of a pasted table');
+        }
+      }
+      h += rows.length;
+    }
+  }
 
   // Chat exports: "[9:14 AM] Marisol: ok so ..." or "9:14 AM - Marisol: ...". With three or more timestamped lines like this, the word before
   // the colon is a speaker, and a speaker is a person unless it is a role ("Agent", "Customer", "System").

@@ -1,0 +1,31 @@
+RECORDED STATEMENT TRANSCRIPT
+{{Heritage Mutual Insurance}}, Claim [[CLM-0054-77219|ID]]
+Date of statement: {{November 12, 2026}}, {{2:15 PM}}
+Taken by: [[Marguerite Delacroix-Ng|NAME|marguerite,delacroix,ng]], Claims Adjuster
+Statement of: [[Oswaldo Quispe|NAME|oswaldo,quispe]]
+
+Q: For the record, please state your full name.
+A: [[Oswaldo Quispe|NAME|oswaldo,quispe]].
+Q: And your date of birth?
+A: [[June 14, 1983|DATE]].
+Q: Your current address?
+A: [[907 Sandpiper Way, Unit 12, Bonita Springs, FL 34134|ADDR]].
+Q: Best number to reach you?
+A: [[two three nine, five five five, zero one nine eight|SPOKEN]].
+Q: And an email address?
+A: [[o q u i s p e at example dot com|SPOKEN]].
+Q: Were there passengers in your vehicle?
+A: Yes, my daughter [[Marisela|NAME|marisela]], she is {{nine}}, and my mother in law, Mrs. [[Tran|NAME|tran]].
+Q: Tell me about the other driver.
+A: He gave me his name, [[Jerome Castellano|NAME|jerome,castellano]], and said his insurance was with {{Progressive}}. The policy number on the card was [[PX-90-441872|ID]]. The officer on scene was Officer [[Brandvold|NAME|brandvold]].
+Q: Where did it happen?
+A: At {{Immokalee Road}} and {{Livingston Road}}, about {{6:40 in the morning}}.
+Q: Did you receive medical treatment?
+A: I went to {{NCH Baker Hospital}} that afternoon. My doctor is [[Dr. Anjali Mehrotra|NAME|anjali,mehrotra]].
+Q: Do you have a lawyer?
+A: Not yet. My cousin [[Esteban|NAME|esteban]] knows one.
+Q: Is there anything else you want on the record?
+A: I want to give you my social security number so you can verify me. It is [[five two seven, four four, nine one oh three|SPOKEN]].
+Q: We do not need that today. Thank you.
+
+Statement ended {{2:31 PM}}. Reviewed with the insured on {{November 13, 2026}}; he approved it by email from [[oswaldo.quispe@example.com|CONTACT]].

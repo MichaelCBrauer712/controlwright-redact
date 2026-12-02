@@ -1,0 +1,39 @@
+{{Gulf Coast Motors}} of {{Fort Myers}}
+BUYER'S ORDER AND RETAIL INSTALLMENT CONTRACT
+Date of sale: {{December 4, 2026}}      Deal number: [[GCM-889214|ID]]
+
+BUYER                                       CO-BUYER
+Name: [[Ignacio Villanueva|NAME|ignacio,villanueva]]           Name: [[Ximena Villanueva|NAME|ximena,villanueva]]
+Address: [[2210 Sawgrass Run, Cape Coral, FL 33914|ADDR]]
+Home phone: [[(239) 555-0143|CONTACT]]   Cell: [[239-555-0172|CONTACT]]
+Email: [[ximena.v@example.com|CONTACT]]
+Date of birth (buyer): [[03/22/1974|DATE]]     Social Security number: [[418-55-2907|SSN]]
+Employer: {{Collier County Public Schools}}, years on job {{11}}
+
+VEHICLE PURCHASED
+New 2026 {{Toyota Highlander XLE}}, {{Celestial Silver}}, {{14 miles}}
+VIN [[5TDKDRBH9SS012345|ID]]      Stock number {{T26-0318}}
+Cash price {{$46,990.00}}   Dealer fees {{$1,199.00}}   Sales tax {{$3,012.45}}
+
+TRADE-IN
+2019 {{Honda Pilot}}, VIN [[5FNYF6H01KB045218|ID]], {{61,204 miles}}
+Allowance {{$18,500.00}}. Lien payoff to {{Suncoast Credit Union}}, loan account [[0087 4412 906|ACCT]], good through {{December 14, 2026}}.
+
+FINANCING
+Amount financed {{$41,873.40}}    APR {{6.49%}}    Term {{72 months}}
+Contract assigned to {{Ally Financial}}. First payment {{January 18, 2027}} by ACH from account [[0442918836|ACCT]], routing [[026009593|ACCT]].
+
+INSURANCE
+Carrier {{State Farm}}, policy number [[FLA-7730-419822|ID]]. Agent [[Theodora Pruitt|NAME|theodora,pruitt]], [[813-555-0129|CONTACT]].
+
+DEALER STAFF
+Salesperson [[Dwayne Okpara|NAME|dwayne,okpara]]     Finance manager [[Priyanka Raman|NAME|priyanka,raman]]
+Dealer license {{FL-MVD-40921}}
+
+NOTES
+Referred by Ximena's brother, [[Casimir Brzezinski|NAME|casimir,brzezinski]].
+[[Nacho|NAME|nacho]] asked that the temporary tag be mailed to the Cape Coral address and not the dealership. Second key will be picked up Saturday.
+Co-buyer prefers texts to her cell. Do not call the home line before 5 PM.
+
+Buyer signature: ____________________  [[Ignacio Villanueva|NAME|ignacio,villanueva]]      Date {{12/04/2026}}
+Co-buyer signature: ____________________  [[Ximena Villanueva|NAME|ximena,villanueva]]      Date {{12/04/2026}}

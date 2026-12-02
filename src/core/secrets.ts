@@ -153,7 +153,7 @@ const NOT_A_VALUE = new Set([
   'invalid', 'incorrect', 'wrong', 'missing', 'pending', 'sent', 'saved', 'stored', 'protected', 'managed', 'policy', 'manager', 'reminder', 'verified', 'enabled', 'disabled', 'needed', 'unchanged',
 ]);
 
-const LABEL_WORDS = String.raw`pass(?:word|wd|code|phrase)|pwd|passw|secret|api[ _-]?key|apikey|access[ _-]?key(?:[ _-]?id)?|secret[ _-]?(?:access[ _-]?)?key|private[ _-]?key|client[ _-]?secret|(?:auth|access|refresh|bearer|session|api|bot|oauth)[ _-]?token|token|credentials?|security[ _-]?(?:answer|code)|pin[ _-]?code|(?:door[ _-]?lock|lock|door|gate|garage|entry|keypad|alarm|portal|access)[ _-]?codes?|login|(?:backup|recovery|mfa|2fa|verification|one[ -]time|reset)[ _-]?codes?|otp`;
+const LABEL_WORDS = String.raw`pass(?:word|wd|code|phrase)|pwd|passw|secret|api[ _-]?key|apikey|access[ _-]?key(?:[ _-]?id)?|secret[ _-]?(?:access[ _-]?)?key|private[ _-]?key|client[ _-]?secret|(?:auth|access|refresh|bearer|session|api|bot|oauth)[ _-]?token|token|credentials?|security[ _-]?(?:answer|code)|pin[ _-]?code|(?:door[ _-]?lock|lock[ _-]?box|key[ _-]?box|lock|door|gate|garage|entry|keypad|alarm|portal|access|safe|vault|locker|padlock)[ _-]?codes?|login|(?:backup|recovery|mfa|2fa|verification|one[ -]time|reset)[ _-]?codes?|otp`;
 
 function looksLikeValue(v: string, strongLabel: boolean): boolean {
   if (v.length < (strongLabel ? 4 : 8)) return false;
@@ -190,7 +190,7 @@ function detectSecrets(text: string, push: Push): void {
     const label = m[1].toLowerCase();
     const value = m[2] ?? m[3] ?? m[4] ?? m[5];
     if (!value) continue;
-    const strong = /pass(?:word|wd|code|phrase)|pwd|passw|secret|private|credential|security|(?:door|lock|gate|garage|entry|keypad|alarm|portal|access)[ _-]?code/.test(label);
+    const strong = /pass(?:word|wd|code|phrase)|pwd|passw|secret|private|credential|security|(?:door|lock|lock[ _-]?box|key[ _-]?box|gate|garage|entry|keypad|alarm|portal|access|safe|vault|locker|padlock)[ _-]?code/.test(label);
     let v = value;
     if (m[5] !== undefined) v = v.replace(/[.)\]]+$/, '');
     if (!looksLikeValue(v, strong)) continue;
@@ -198,12 +198,21 @@ function detectSecrets(text: string, push: Push): void {
     push(at, at + v.length, 'SECRET', strong ? 0.92 : 0.88, 'Value after a password or key label', 'SECRET:' + v);
   }
   // "pay online with access code WK4M-77Q2-ZP9T", "door code 739-4851-26": the code follows its label with no colon or "is".
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:access|door[ _-]?lock|lock|door|gate|garage|entry|keypad|alarm|portal)[ _-]?codes?[ \t]+(?:is[ \t]+|was[ \t]+)?([A-Za-z0-9][A-Za-z0-9-]{5,40})(?![A-Za-z0-9-])/giu)) {
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:access|door[ _-]?lock|lock[ _-]?box|key[ _-]?box|lock|door|gate|garage|entry|keypad|alarm|portal|safe|vault|locker|padlock)[ _-]?codes?[ \t]+(?:is[ \t]+|was[ \t]+)?([A-Za-z0-9][A-Za-z0-9-]{5,40})(?![A-Za-z0-9-])/giu)) {
     const v = m[1];
     if (!/\d/.test(v) || NOT_A_VALUE.has(v.toLowerCase())) continue;
     if (/^\d{4}-\d{2}-\d{2}$/.test(v)) continue;
     const at = m.index! + m[0].length - v.length;
     push(at, at + v.length, 'SECRET', 0.82, 'Code right after an access or door code label', 'SECRET:' + v);
+  }
+  // "combination 34-12-56", "safe combination 4417": a dial or keypad combination. A bare "combination" needs three numbers joined by hyphens, so "a combination of 60/40" stays readable.
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:(?:safe|vault|locker|padlock|lock)[ _-]?)?(?:combination|combo)[ \t]*(?:[:=]|is\b|was\b)?[ \t]*(\d{1,2}(?:[ \t]?[-–][ \t]?\d{1,2}){2,3}|\d{4,8})(?![\d-])/giu)) {
+    const v = m[1];
+    const labeled = /^(?:safe|vault|locker|padlock|lock)/i.test(m[0]);
+    if (!labeled && !/[-–]/.test(v)) continue;
+    if (!labeled && /^[ \t]*(?:%|percent|split|allocation|stocks?|bonds?|equit|cash|mix|portfolio)/i.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 14))) continue;
+    const at = m.index! + m[0].length - v.length;
+    push(at, at + v.length, 'SECRET', 0.84, 'Numbers after the word combination', 'SECRET:' + v);
   }
   // "changed the password last week to Blue-Heron-47!": a few plain words, then to or is, then a value with a digit or a symbol in it.
   for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:pass(?:word|wd|code|phrase)|pwd)(?:[ \t]+[a-z']+){0,5}?[ \t]+(?:to|is|was|=)[ \t]+(?:"([^"\n]{4,128})"|'([^'\n]{4,128})'|([^\s"'“”,;]{6,128}))/giu)) {

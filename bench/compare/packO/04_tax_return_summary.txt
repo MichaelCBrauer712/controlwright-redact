@@ -1,0 +1,26 @@
+{{Whitfield Tax & Advisory}}
+Tax Year {{2025}} Individual Return: Summary for Client Review
+Prepared {{March 9, 2026}} by [[Lorraine Pembry|NAME|lorraine,pembry]], CPA
+
+TAXPAYER
+Name: [[Fabiola Nakamura-Reyes|NAME|fabiola,nakamura,reyes]]    SSN: [[521-33-8946|SSN]]    DOB: [[11/08/1969|DATE]]
+Spouse: [[Dmitri Reyes|NAME|dmitri,reyes]]    SSN: [[518-72-4403|SSN]]
+Dependent: [[Soledad Reyes|NAME|soledad,reyes]], SSN [[530-41-6628|SSN]], relationship {{daughter}}
+Filing status: {{Married filing jointly}}
+Address: [[1587 Marlin Drive, Marco Island, FL 34145|ADDR]]
+Phone [[305-555-0107|CONTACT]], email [[freyes@example.org|CONTACT]]
+
+INCOME
+Wages {{$212,440}}    Interest {{$1,208}}    Qualified dividends {{$9,771}}
+Schedule C (consulting) {{$38,900}}    Total income {{$262,319}}
+
+REFUND
+Federal refund {{$3,284}}, deposited to account [[0033 8841 02|ACCT]] at routing number [[026009593|ACCT]].
+Identity Protection PIN for {{2025}}: [[774103|SECRET]]
+E-file self-select PIN: [[48215|SECRET]]
+Florida has no state income tax, so no state return was prepared.
+
+NOTES FROM THE MEETING
+Fabiola said Dmitri's mother, [[Esperanza Reyes|NAME|esperanza,reyes]], is moving in with them in {{June}} and may be claimed as a dependent next year.
+The IRS letter CP2000 dated {{February 12, 2026}} was resolved. IRS notice reference [[0426-77139-2025|ID]].
+Estimated payment vouchers for {{2026}} were mailed. Call [[Dmitri|NAME|dmitri]] at his office, [[305-555-0111 ext. 402|CONTACT]], if the Q1 payment is late.

@@ -1,0 +1,24 @@
+CONFIDENTIAL: EMPLOYEE RELATIONS INVESTIGATION SUMMARY
+{{Pinnacle Logistics, Inc.}}
+Case number: [[HR-2026-0147|ID]]     Opened {{October 19, 2026}}     Closed {{November 20, 2026}}
+Investigator: [[Renata Alvarado|NAME|renata,alvarado]], SPHR
+
+PARTIES
+Complainant: [[Kimberly Odom-Reyes|NAME|kimberly,odom,reyes]], Dispatcher, employee ID [[E-30918|ID]]
+Respondent: [[Garrett Linwood|NAME|garrett,linwood]], Operations Supervisor, employee ID [[E-21877|ID]]
+Witnesses: [[Ahmad Farouk|NAME|ahmad,farouk]], [[Lucille Bannerman|NAME|lucille,bannerman]], and a driver identified in this memo only as {{Driver 4}}.
+Union representative for the respondent: [[Dolores Whitaker|NAME|dolores,whitaker]], {{Teamsters Local 385}}.
+Company counsel: [[Imogen Radcliffe|NAME|imogen,radcliffe]], {{Baker & Teague LLP}}.
+
+ALLEGATIONS
+On {{October 16}} Ms. [[Odom-Reyes|NAME|odom,reyes]] reported that Mr. [[Linwood|NAME|linwood]] made repeated comments about her appearance and sent late night text messages from his personal phone, [[727-555-0166|CONTACT]], to her personal phone, [[727-555-0153|CONTACT]].
+
+FINDINGS
+Interview of Ms. [[Odom-Reyes|NAME|odom,reyes]], {{October 22}}: she said she had asked him to stop on {{September 8}}. [[Kim|NAME|kim]] described feeling unsafe walking to her car after the late shift.
+Interview of Mr. [[Linwood|NAME|linwood]], {{October 27}}: he said that "[[Kim|NAME|kim]] and I have always joked around" and denied sending the messages after {{10 PM}}.
+Mr. [[Farouk|NAME|farouk]] confirmed seeing two messages on the respondent's phone. Ms. [[Bannerman|NAME|bannerman]] did not recall any.
+Exhibit C (screenshots) was received from the complainant by personal email, [[kodomreyes@example.com|CONTACT]], on {{October 24}}.
+
+OUTCOME
+Substantiated in part. Written warning to the respondent; retraining through {{Employee Relations}}; no change to the complainant's schedule. Notice of outcome mailed to [[611 Cypress Hollow Lane, Clearwater, FL 33756|ADDR]] on {{November 20, 2026}}.
+The confidential hotline is {{1-800-555-0114}}. Retaliation is prohibited.
